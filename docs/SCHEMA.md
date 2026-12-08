@@ -39,7 +39,7 @@ scenarios/                  가상 사건 시나리오 (1단계 인수 테스트
 
 **근거 태그(source)**: `observed` · `statement:victim` · `statement:witness` · `statement:suspect` · `statement:reporter` · `document` · `unconfirmed`
 
-**"채워짐(filled)" 판정**: 값이 있고, 빈 문자열이나 빈 배열이 아니며, 근거가 `unconfirmed` 가 아닌 경우.
+**"채워짐(filled)" 판정**: 값이 있고, 빈 문자열이나 빈 배열이 아니며, 근거가 `unconfirmed` 가 아니고, 빈칸 표시 `____` 가 남아 있지 않은 경우.
 
 ## 2. 서류 항목(item)
 
@@ -56,7 +56,12 @@ scenarios/                  가상 사건 시나리오 (1단계 인수 테스트
 
 **섹션 특수 필드**
 - `include_document: "crime_facts"`: 해당 서류의 항목을 모두 포함한다. 하나라도 누락되면 섹션 ID(예: `facts`)를 누락으로 보고한다.
-- `include_offense_elements: true`: 선택한 죄명의 `elements` 를 필수항목으로 추가한다 (`required: false` 로 적힌 요소는 제외).
+- `include_offense_elements: true`: 선택한 죄명의 `elements` 를 필수항목(ID `el:<죄명>.<요소>`)으로 추가한다 (`required: false` 로 적힌 요소는 제외). 비어 있는 슬롯이 모두 이미 누락으로 보고된 기본 항목에 들어 있으면 중복 보고하지 않는다.
+
+**빠른 답변(quick_answers) 형식**
+- `"문자열"`: 선택형 슬롯이면 바로 저장, 글자형 슬롯이면 입력칸에 채워 넣고 경찰관이 고친 뒤 저장
+- `{"label", "set": {슬롯: 값}}`: 바로 저장. 값 `"$now"` = 현재 시각, `"$slot:x"` = 다른 슬롯 값 복사
+- `{"label", "fill": 슬롯, "text": "..."}`: 해당 슬롯 입력칸에 문장 틀을 채운다. `____` 빈칸을 채우기 전에는 미충족
 
 ## 3. 조건식 DSL
 

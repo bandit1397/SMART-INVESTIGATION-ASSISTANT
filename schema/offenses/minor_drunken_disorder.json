@@ -1,13 +1,38 @@
 {
   "id": "minor_drunken_disorder",
   "name": "경범죄처벌법 위반(음주소란 등)",
-  "law": { "name": "경범죄 처벌법", "article": "제3조 제1항 제20호", "as_of": "2026-12-09", "verify": true },
+  "law": {
+    "name": "경범죄 처벌법",
+    "article": "제3조 제1항 제20호",
+    "as_of": "2026-12-09",
+    "verify": true
+  },
   "penalty": "10만원 이하의 벌금, 구류 또는 과료",
-  "flags": { "minor_214": true, "victim_will_required": false, "complaint_required": false },
-  "flag_notes": { "minor_214": "형사소송법 제214조 — 다액 50만원 이하 벌금·구류·과료에 해당하는 죄는 범인의 주거가 분명하지 아니한 때에 한하여 현행범 체포 가능. 통고처분 대상 여부도 확인." },
+  "flags": {
+    "minor_214": true,
+    "victim_will_required": false,
+    "complaint_required": false
+  },
+  "flag_notes": {
+    "minor_214": "형사소송법 제214조 — 다액 50만원 이하 벌금·구류·과료에 해당하는 죄는 범인의 주거가 분명하지 아니한 때에 한하여 현행범 체포 가능. 통고처분 대상 여부도 확인."
+  },
   "elements": [
-    { "id": "place", "label": "여러 사람이 모이거나 다니는 곳 등", "slots": ["offense.place"], "question": "소란 장소는 어디입니까? (음식점, 공원 등 여러 사람이 이용하는 곳인지)" },
-    { "id": "act", "label": "몹시 거친 말이나 행동으로 주위를 시끄럽게 하거나 술에 취해 이유 없이 주정", "slots": ["offense.method"], "question": "구체적 언행과 지속 시간은 어떻습니까?" }
+    {
+      "id": "place",
+      "label": "여러 사람이 모이거나 다니는 곳 등",
+      "slots": [
+        "offense.place"
+      ],
+      "question": "소란 장소는 어디입니까? (음식점, 공원 등 여러 사람이 이용하는 곳인지)"
+    },
+    {
+      "id": "act",
+      "label": "몹시 거친 말이나 행동으로 주위를 시끄럽게 하거나 술에 취해 이유 없이 주정",
+      "slots": [
+        "offense.method"
+      ],
+      "question": "구체적 언행과 지속 시간은 어떻습니까?"
+    }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 술에 취하여 {offense.method}하여 주위를 시끄럽게 하였다."
+  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 술에 취하여 {offense.method} 주위를 시끄럽게 하였다."
 }

@@ -1,13 +1,43 @@
 {
   "id": "obstruction",
   "name": "업무방해",
-  "law": { "name": "형법", "article": "제314조 제1항", "as_of": "2026-12-09", "verify": true },
+  "law": {
+    "name": "형법",
+    "article": "제314조 제1항",
+    "as_of": "2026-12-09",
+    "verify": true
+  },
   "penalty": "5년 이하의 징역 또는 1천500만원 이하의 벌금",
-  "flags": { "minor_214": false, "victim_will_required": false, "complaint_required": false },
+  "flags": {
+    "minor_214": false,
+    "victim_will_required": false,
+    "complaint_required": false
+  },
   "elements": [
-    { "id": "business", "label": "보호 대상 업무(피해자가 영위하는 업무의 내용)", "slots": ["offense.target"], "question": "방해받은 업무는 무엇입니까? (예: OO편의점 영업 업무)" },
-    { "id": "means", "label": "위계 또는 위력", "slots": ["offense.method"], "question": "어떤 위력(소란·욕설·기물 투척 등) 또는 위계를 사용했습니까? 구체적 언행과 지속 시간을 말씀해 주세요." },
-    { "id": "harm", "label": "업무 방해(방해 결과 또는 위험)", "slots": ["offense.result"], "question": "그로 인해 업무가 어떻게 방해되었습니까? (예: 약 30분간 손님 응대 불가, 손님 2명 퇴장)" }
+    {
+      "id": "business",
+      "label": "보호 대상 업무(피해자가 영위하는 업무의 내용)",
+      "slots": [
+        "offense.target"
+      ],
+      "question": "방해받은 업무는 무엇입니까? (예: OO편의점 영업 업무)"
+    },
+    {
+      "id": "means",
+      "label": "위계 또는 위력",
+      "slots": [
+        "offense.method"
+      ],
+      "question": "어떤 위력(소란·욕설·기물 투척 등) 또는 위계를 사용했습니까? 구체적 언행과 지속 시간을 말씀해 주세요."
+    },
+    {
+      "id": "harm",
+      "label": "업무 방해(방해 결과 또는 위험)",
+      "slots": [
+        "offense.result"
+      ],
+      "question": "그로 인해 업무가 어떻게 방해되었습니까? (예: 약 30분간 손님 응대 불가, 손님 2명 퇴장)"
+    }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} {offense.method}하는 등 위력으로써 피해자 {victim.name}의 {offense.target}를 방해하였다."
+  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} {offense.method} 위력으로써 피해자 {victim.name}의 {offense.target}를 방해하였다."
 }

@@ -1,16 +1,57 @@
 {
   "id": "injury",
   "name": "상해",
-  "law": { "name": "형법", "article": "제257조 제1항", "as_of": "2026-12-09", "verify": true },
+  "law": {
+    "name": "형법",
+    "article": "제257조 제1항",
+    "as_of": "2026-12-09",
+    "verify": true
+  },
   "penalty": "7년 이하의 징역, 10년 이하의 자격정지 또는 1천만원 이하의 벌금",
-  "flags": { "minor_214": false, "victim_will_required": false, "complaint_required": false },
+  "flags": {
+    "minor_214": false,
+    "victim_will_required": false,
+    "complaint_required": false
+  },
   "elements": [
-    { "id": "act", "label": "상해 행위", "slots": ["offense.method"], "question": "피의자가 구체적으로 어떤 방법으로 상해를 가했습니까?" },
-    { "id": "result", "label": "상해 결과(생리적 기능 훼손)", "slots": ["victim.injury"], "question": "피해자의 상해 부위와 정도는 어떻습니까? (예: 코뼈 골절 의심, 입술 열상 약 2cm)" },
-    { "id": "medical", "label": "상해 확인 자료", "slots": ["victim.medical"], "required": false, "question": "병원 이송·진단 여부는 어떻습니까? (진단서는 추후 제출 가능)", "quick_answers": ["119로 병원 이송", "본인 병원 방문 예정", "치료 거부", "진단서 추후 제출 예정"] }
+    {
+      "id": "act",
+      "label": "상해 행위",
+      "slots": [
+        "offense.method"
+      ],
+      "question": "피의자가 구체적으로 어떤 방법으로 상해를 가했습니까?"
+    },
+    {
+      "id": "result",
+      "label": "상해 결과(생리적 기능 훼손)",
+      "slots": [
+        "victim.injury"
+      ],
+      "question": "피해자의 상해 부위와 정도는 어떻습니까? (예: 코뼈 골절 의심, 입술 열상 약 2cm)"
+    },
+    {
+      "id": "medical",
+      "label": "상해 확인 자료",
+      "slots": [
+        "victim.medical"
+      ],
+      "required": false,
+      "question": "병원 이송·진단 여부는 어떻습니까? (진단서는 추후 제출 가능)",
+      "quick_answers": [
+        "119로 병원 이송",
+        "본인 병원 방문 예정",
+        "치료 거부",
+        "진단서 추후 제출 예정"
+      ]
+    }
   ],
   "related_upgrade": [
-    { "if": "위험한 물건 사용", "to": "특수상해(형법 제258조의2)", "slot": "offense.weapon" }
+    {
+      "if": "위험한 물건 사용",
+      "to": "특수상해(형법 제258조의2)",
+      "slot": "offense.weapon"
+    }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} 피해자 {victim.name}에게 {offense.method}하여 피해자에게 {victim.injury}의 상해를 가하였다."
+  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} 피해자 {victim.name}에게 {offense.method} 피해자에게 {victim.injury}의 상해를 가하였다."
 }

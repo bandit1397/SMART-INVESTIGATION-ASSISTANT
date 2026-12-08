@@ -3,12 +3,42 @@
   "name": "현행범인체포서",
   "version": "0.1.0",
   "legal_basis": [
-    { "law": "형사소송법", "article": "제211조", "summary": "현행범인과 준현행범인", "verify": true },
-    { "law": "형사소송법", "article": "제212조", "summary": "현행범인은 누구든지 영장 없이 체포 가능", "verify": true },
-    { "law": "형사소송법", "article": "제213조", "summary": "사인이 체포한 현행범인의 인도", "verify": true },
-    { "law": "형사소송법", "article": "제213조의2", "summary": "체포 시 고지(제200조의5), 통지(제87조), 48시간 내 구속영장 청구(제200조의2 제5항) 준용", "verify": true },
-    { "law": "형사소송법", "article": "제214조", "summary": "경미사건(다액 50만원 이하 벌금·구류·과료)은 주거 부정 시에만 현행범 체포", "verify": true },
-    { "law": "판례", "article": "대법원 2011. 5. 26. 선고 2011도3682 판결", "summary": "현행범 체포 요건: 행위의 가벌성, 범죄의 현행성·시간적 접착성, 범인·범죄의 명백성, 도망 또는 증거인멸의 염려", "verify": true }
+    {
+      "law": "형사소송법",
+      "article": "제211조",
+      "summary": "현행범인과 준현행범인",
+      "verify": true
+    },
+    {
+      "law": "형사소송법",
+      "article": "제212조",
+      "summary": "현행범인은 누구든지 영장 없이 체포 가능",
+      "verify": true
+    },
+    {
+      "law": "형사소송법",
+      "article": "제213조",
+      "summary": "사인이 체포한 현행범인의 인도",
+      "verify": true
+    },
+    {
+      "law": "형사소송법",
+      "article": "제213조의2",
+      "summary": "체포 시 고지(제200조의5), 통지(제87조), 48시간 내 구속영장 청구(제200조의2 제5항) 준용",
+      "verify": true
+    },
+    {
+      "law": "형사소송법",
+      "article": "제214조",
+      "summary": "경미사건(다액 50만원 이하 벌금·구류·과료)은 주거 부정 시에만 현행범 체포",
+      "verify": true
+    },
+    {
+      "law": "판례",
+      "article": "대법원 2011. 5. 26. 선고 2011도3682 판결",
+      "summary": "현행범 체포 요건: 행위의 가벌성, 범죄의 현행성·시간적 접착성, 범인·범죄의 명백성, 도망 또는 증거인멸의 염려",
+      "verify": true
+    }
   ],
   "sections": [
     {
@@ -20,19 +50,227 @@
       "id": "circumstances",
       "title": "② 체포의 경위",
       "items": [
-        { "id": "received", "label": "신고 접수 일시·내용", "slots": ["report.received_at", "report.content"], "required": { "eq": ["report.channel", "112신고"] }, "priority": 2, "question": "112 신고 접수 시각과 신고 내용 요지는 무엇입니까?" },
-        { "id": "arrived", "label": "현장 도착 일시", "slots": ["report.arrived_at"], "required": true, "priority": 2, "question": "현장 도착 시각은 언제입니까?", "quick_answers": ["지금 기록"] },
-        { "id": "scene", "label": "도착 당시 현장 상황", "slots": ["scene.on_arrival"], "required": true, "priority": 2, "question": "도착 당시 현장은 어떤 상황이었습니까? (직접 본 것 위주)" },
-        { "id": "observations", "label": "경찰관 직접 관찰 사항", "slots": ["scene.observations"], "required": false, "priority": 3, "observed_only": true, "question": "경찰관이 직접 목격하거나 확인한 사항이 있습니까? (범행 장면, 상처, 파손 상태 등)" },
-        { "id": "statements", "label": "피해자·목격자 진술", "slots": ["statements.victim", "statements.witness"], "match": "any", "required": true, "priority": 2, "question": "피해자 또는 목격자는 무엇이라고 진술했습니까?" },
-        { "id": "identification", "label": "범인 특정 근거", "slots": ["arrest.identification_basis"], "required": true, "priority": 1, "question": "체포한 사람이 범인이라고 판단한 근거는 무엇입니까? (직접 목격, 피해자 지목, 인상착의 일치 등)", "quick_answers": ["경찰관이 범행 장면 직접 목격", "피해자가 현장에서 지목", "목격자가 지목", "인상착의 일치 + 피해자 확인"] },
-        { "id": "flagrant", "label": "현행범 해당 근거", "slots": ["arrest.flagrant_type", "arrest.flagrant_basis"], "required": true, "priority": 1, "question": "현행범(실행 중·직후) 또는 준현행범 중 어디에 해당하며, 그 구체적 근거는 무엇입니까?" },
-        { "id": "arrest_time_place", "label": "체포 일시·장소", "slots": ["arrest.arrested_at", "arrest.place"], "required": true, "priority": 1, "question": "체포 시각과 체포 장소는 어디입니까?", "quick_answers": ["지금 기록", "범행 장소와 같음"] },
-        { "id": "arrester", "label": "체포자", "slots": ["arrest.arrester"], "required": true, "priority": 2, "question": "경찰관이 직접 체포했습니까, 일반인이 체포하여 인도했습니까?", "quick_answers": ["경찰관", "사인(일반인)"] },
-        { "id": "handover", "label": "사인 체포 시 인도 일시·인도자", "slots": ["arrest.handover_at", "arrest.handover_from"], "required": { "eq": ["arrest.arrester", "사인(일반인)"] }, "priority": 1, "question": "누가 언제 피의자를 경찰관에게 인도했습니까?" },
-        { "id": "resistance", "label": "저항 여부·장구 사용", "slots": ["arrest.resistance"], "required": true, "priority": 3, "question": "체포 시 저항이 있었습니까? 수갑 등 장구를 사용했다면 사유는 무엇입니까?", "quick_answers": ["저항 없음", "저항하여 제압 후 수갑 사용", "도주 시도하여 추격 후 체포"] },
-        { "id": "rights", "label": "권리 고지", "slots": ["rights.notified_at", "rights.notified_place", "rights.notified_by", "rights.items"], "required": true, "priority": 1, "question": "권리 고지는 언제, 어디서, 누가, 어떤 내용으로 했습니까?", "quick_answers": ["체포 즉시 현장에서 5개 항목 모두 고지", "제압 후 지체 없이 고지"] },
-        { "id": "rights_response", "label": "피의자 반응", "slots": ["rights.response"], "required": false, "priority": 4, "question": "고지에 대한 피의자의 반응은 어땠습니까?", "quick_answers": ["알았다고 함", "묵묵부답", "주취로 이해 여부 불분명"] }
+        {
+          "id": "received",
+          "label": "신고 접수 일시·내용",
+          "slots": [
+            "report.received_at",
+            "report.content"
+          ],
+          "required": {
+            "eq": [
+              "report.channel",
+              "112신고"
+            ]
+          },
+          "priority": 2,
+          "question": "112 신고 접수 시각과 신고 내용 요지는 무엇입니까?"
+        },
+        {
+          "id": "arrived",
+          "label": "현장 도착 일시",
+          "slots": [
+            "report.arrived_at"
+          ],
+          "required": true,
+          "priority": 2,
+          "question": "현장 도착 시각은 언제입니까?",
+          "quick_answers": [
+            {
+              "label": "지금 기록",
+              "set": {
+                "report.arrived_at": "$now"
+              }
+            }
+          ]
+        },
+        {
+          "id": "scene",
+          "label": "도착 당시 현장 상황",
+          "slots": [
+            "scene.on_arrival"
+          ],
+          "required": true,
+          "priority": 2,
+          "question": "도착 당시 현장은 어떤 상황이었습니까? (직접 본 것 위주)"
+        },
+        {
+          "id": "observations",
+          "label": "경찰관 직접 관찰 사항",
+          "slots": [
+            "scene.observations"
+          ],
+          "required": false,
+          "priority": 3,
+          "observed_only": true,
+          "question": "경찰관이 직접 목격하거나 확인한 사항이 있습니까? (범행 장면, 상처, 파손 상태 등)"
+        },
+        {
+          "id": "statements",
+          "label": "피해자·목격자 진술",
+          "slots": [
+            "statements.victim",
+            "statements.witness"
+          ],
+          "match": "any",
+          "required": true,
+          "priority": 2,
+          "question": "피해자 또는 목격자는 무엇이라고 진술했습니까?"
+        },
+        {
+          "id": "identification",
+          "label": "범인 특정 근거",
+          "slots": [
+            "arrest.identification_basis"
+          ],
+          "required": true,
+          "priority": 1,
+          "question": "체포한 사람이 범인이라고 판단한 근거는 무엇입니까? (직접 목격, 피해자 지목, 인상착의 일치 등)",
+          "quick_answers": [
+            "경찰관이 범행 장면 직접 목격",
+            "피해자가 현장에서 지목",
+            "목격자가 지목",
+            "인상착의 일치 + 피해자 확인"
+          ]
+        },
+        {
+          "id": "flagrant",
+          "label": "현행범 해당 근거",
+          "slots": [
+            "arrest.flagrant_type",
+            "arrest.flagrant_basis"
+          ],
+          "required": true,
+          "priority": 1,
+          "question": "현행범(실행 중·직후) 또는 준현행범 중 어디에 해당하며, 그 구체적 근거는 무엇입니까?"
+        },
+        {
+          "id": "arrest_time_place",
+          "label": "체포 일시·장소",
+          "slots": [
+            "arrest.arrested_at",
+            "arrest.place"
+          ],
+          "required": true,
+          "priority": 1,
+          "question": "체포 시각과 체포 장소는 어디입니까?",
+          "quick_answers": [
+            {
+              "label": "지금 기록",
+              "set": {
+                "arrest.arrested_at": "$now"
+              }
+            },
+            {
+              "label": "장소: 범행 장소와 같음",
+              "set": {
+                "arrest.place": "$slot:offense.place"
+              }
+            }
+          ]
+        },
+        {
+          "id": "arrester",
+          "label": "체포자",
+          "slots": [
+            "arrest.arrester"
+          ],
+          "required": true,
+          "priority": 2,
+          "question": "경찰관이 직접 체포했습니까, 일반인이 체포하여 인도했습니까?",
+          "quick_answers": [
+            "경찰관",
+            "사인(일반인)"
+          ]
+        },
+        {
+          "id": "handover",
+          "label": "사인 체포 시 인도 일시·인도자",
+          "slots": [
+            "arrest.handover_at",
+            "arrest.handover_from"
+          ],
+          "required": {
+            "eq": [
+              "arrest.arrester",
+              "사인(일반인)"
+            ]
+          },
+          "priority": 1,
+          "question": "누가 언제 피의자를 경찰관에게 인도했습니까?"
+        },
+        {
+          "id": "resistance",
+          "label": "저항 여부·장구 사용",
+          "slots": [
+            "arrest.resistance"
+          ],
+          "required": true,
+          "priority": 3,
+          "question": "체포 시 저항이 있었습니까? 수갑 등 장구를 사용했다면 사유는 무엇입니까?",
+          "quick_answers": [
+            "저항 없음",
+            "저항하여 제압 후 수갑 사용",
+            "도주 시도하여 추격 후 체포"
+          ]
+        },
+        {
+          "id": "rights",
+          "label": "권리 고지",
+          "slots": [
+            "rights.notified_at",
+            "rights.notified_place",
+            "rights.notified_by",
+            "rights.items"
+          ],
+          "required": true,
+          "priority": 1,
+          "question": "권리 고지는 언제, 어디서, 누가, 어떤 내용으로 했습니까?",
+          "quick_answers": [
+            {
+              "label": "체포 즉시 현장에서 5개 항목 모두 고지",
+              "set": {
+                "rights.notified_at": "$slot:arrest.arrested_at",
+                "rights.notified_place": "$slot:arrest.place",
+                "rights.items": [
+                  "범죄사실 요지",
+                  "체포 이유",
+                  "변호인 선임권",
+                  "변명 기회",
+                  "진술거부권"
+                ]
+              }
+            },
+            {
+              "label": "지금 5개 항목 모두 고지",
+              "set": {
+                "rights.notified_at": "$now",
+                "rights.items": [
+                  "범죄사실 요지",
+                  "체포 이유",
+                  "변호인 선임권",
+                  "변명 기회",
+                  "진술거부권"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "rights_response",
+          "label": "피의자 반응",
+          "slots": [
+            "rights.response"
+          ],
+          "required": false,
+          "priority": 4,
+          "question": "고지에 대한 피의자의 반응은 어땠습니까?",
+          "quick_answers": [
+            "알았다고 함",
+            "묵묵부답",
+            "주취로 이해 여부 불분명"
+          ]
+        }
       ]
     },
     {
@@ -40,30 +278,123 @@
       "title": "③ 체포의 필요성(체포한 이유)",
       "principle": "범죄를 저질렀다는 사실만으로는 부족하다. 도망 또는 증거인멸의 염려를 뒷받침하는 '확인된 구체적 사실'이 1개 이상 있어야 한다.",
       "items": [
-        { "id": "necessity_facts", "label": "도망·증거인멸 염려의 구체적 사실", "slots": ["arrest.flight_risk_facts", "arrest.evidence_destruction_facts"], "match": "any", "required": true, "priority": 1, "question": "체포가 필요하다고 판단한 구체적 사정은 무엇입니까? (실제 있었던 일만)", "quick_answers": ["현장 이탈·도주 시도", "신원 확인 요구 거부·허위 인적사항", "주거·연락처 불분명", "피해자·목격자 회유·위협", "증거물(CCTV·흉기) 은닉·훼손 시도", "제지에도 범행 계속"] },
-        { "id": "other", "label": "기타 사정", "slots": ["arrest.other_necessity_facts"], "required": false, "priority": 4, "question": "그 밖에 체포가 필요했던 사정(범행 계속, 피해자 위해 우려 등)이 있습니까?" }
+        {
+          "id": "necessity_facts",
+          "label": "도망·증거인멸 염려의 구체적 사실",
+          "slots": [
+            "arrest.flight_risk_facts",
+            "arrest.evidence_destruction_facts"
+          ],
+          "match": "any",
+          "required": true,
+          "priority": 1,
+          "question": "체포가 필요하다고 판단한 구체적 사정은 무엇입니까? (실제 있었던 일만)",
+          "quick_answers": [
+            {
+              "label": "도주 시도",
+              "fill": "arrest.flight_risk_facts",
+              "text": "경찰관이 ____하자 ____ 방향으로 도주하려 하였다"
+            },
+            {
+              "label": "신원 확인 거부",
+              "fill": "arrest.flight_risk_facts",
+              "text": "경찰관의 신분증 제시 요구를 거부하고 ____"
+            },
+            {
+              "label": "주거 불분명",
+              "fill": "arrest.flight_risk_facts",
+              "text": "주거지를 묻자 ____ (답변 거부·허위 주소 등 구체적으로)"
+            },
+            {
+              "label": "피해자·목격자 위협",
+              "fill": "arrest.evidence_destruction_facts",
+              "text": "피해자에게 '____'라고 말하며 진술하지 못하도록 위협하였다"
+            },
+            {
+              "label": "증거물 은닉 시도",
+              "fill": "arrest.evidence_destruction_facts",
+              "text": "범행에 사용한 ____을(를) ____에 숨기려 하였다"
+            },
+            {
+              "label": "제지에도 범행 계속",
+              "fill": "arrest.other_necessity_facts",
+              "text": "경찰관의 제지에도 ____ 행위를 계속하였다"
+            }
+          ]
+        },
+        {
+          "id": "other",
+          "label": "기타 사정",
+          "slots": [
+            "arrest.other_necessity_facts"
+          ],
+          "required": false,
+          "priority": 4,
+          "question": "그 밖에 체포가 필요했던 사정(범행 계속, 피해자 위해 우려 등)이 있습니까?"
+        }
       ]
     },
     {
       "id": "post",
       "title": "체포 후 조치(확인용)",
       "items": [
-        { "id": "notify", "label": "체포 통지", "slots": ["post.notified_person", "post.notified_at"], "required": false, "priority": 3, "question": "체포 사실을 누구에게 통지했습니까? (아직이면 '예정')" },
-        { "id": "medical", "label": "의료 조치", "slots": ["post.medical"], "required": false, "priority": 4, "question": "피의자나 피해자에 대한 의료 조치가 있었습니까?" }
+        {
+          "id": "notify",
+          "label": "체포 통지",
+          "slots": [
+            "post.notified_person",
+            "post.notified_at"
+          ],
+          "required": false,
+          "priority": 3,
+          "question": "체포 사실을 누구에게 통지했습니까? (아직이면 '예정')"
+        },
+        {
+          "id": "medical",
+          "label": "의료 조치",
+          "slots": [
+            "post.medical"
+          ],
+          "required": false,
+          "priority": 4,
+          "question": "피의자나 피해자에 대한 의료 조치가 있었습니까?"
+        }
       ]
     }
   ],
-  "rule_sets": ["common", "arrest"],
+  "rule_sets": [
+    "common",
+    "arrest"
+  ],
   "output": {
-    "sections": ["facts", "circumstances", "necessity"],
-    "circumstances_template": [
-      "{report.received_at}경 '{report.content}'라는 112 신고를 접수하고 출동하여 {report.arrived_at}경 현장에 도착하였다.",
-      "도착 당시 {scene.on_arrival}.",
-      "{statements.victim}라는 피해자의 진술과 {statements.witness}라는 목격자의 진술이 있었고,",
-      "{arrest.identification_basis} 점에 비추어 피의자가 범인임이 명백하고, {arrest.flagrant_basis} 점에서 {arrest.flagrant_type}에 해당한다.",
-      "이에 {arrest.arrested_at}경 {arrest.place}에서 피의자를 현행범인으로 체포하면서 {rights.items}을(를) 고지하고 변명할 기회를 주었다. (저항 여부: {arrest.resistance})"
+    "sections": [
+      "facts",
+      "circumstances",
+      "necessity"
     ],
-    "necessity_template": "피의자는 {arrest.flight_risk_facts} {arrest.evidence_destruction_facts} 등 도망 또는 증거인멸의 염려가 있어 체포하였다.",
+    "circumstances_template": [
+      "{report.received_at}경 '{report.content}'라는 112 신고를 접수하고 출동하여",
+      "{report.arrived_at}경 현장에 도착하였다.",
+      "도착 당시 {scene.on_arrival}.",
+      "경찰관 직접 확인 사항: {scene.observations}.",
+      "피해자는 '{statements.victim}'라고 진술하였다.",
+      "목격자는 '{statements.witness}'라고 진술하였다.",
+      "피의자는 {arrest.handover_from}에게 체포되어 {arrest.handover_at}경 경찰관에게 인도되었다.",
+      "범인 특정 근거: {arrest.identification_basis}.",
+      "현행범 해당 근거({arrest.flagrant_type}): {arrest.flagrant_basis}.",
+      "이에 {arrest.arrested_at}경 {arrest.place}에서 피의자를 현행범인으로 체포하였다(체포자: {arrest.arrester}).",
+      "체포 당시 저항 여부: {arrest.resistance}.",
+      "{rights.notified_at}경 {rights.notified_place}에서 {rights.notified_by}이(가) 피의자에게 {rights.items}을(를) 고지하였다.",
+      "고지에 대한 피의자 반응: {rights.response}."
+    ],
+    "necessity": {
+      "intro": "피의자는 다음과 같은 사정으로 도망 또는 증거인멸의 염려가 있어 현행범인으로 체포하였다.",
+      "list_slots": [
+        "arrest.flight_risk_facts",
+        "arrest.evidence_destruction_facts",
+        "arrest.other_necessity_facts"
+      ]
+    },
     "missing_render": "[미확인: {label}]"
   }
 }

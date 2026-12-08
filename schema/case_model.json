@@ -15,124 +15,403 @@
       "id": "report",
       "label": "신고·출동",
       "slots": [
-        { "id": "report.received_at", "label": "신고 접수 일시", "type": "datetime" },
-        { "id": "report.channel", "label": "인지 경로", "type": "enum", "options": ["112신고", "현장 직접 인지", "사인 체포 후 인도", "기타"] },
-        { "id": "report.code", "label": "신고 코드(대응 등급)", "type": "text" },
-        { "id": "report.content", "label": "신고 내용 요지", "type": "text" },
-        { "id": "report.dispatch_ordered_at", "label": "출동 지령 일시", "type": "datetime" },
-        { "id": "report.arrived_at", "label": "현장 도착 일시", "type": "datetime" },
-        { "id": "report.officers", "label": "출동 경찰관(소속·계급·성명)", "type": "list:text" }
+        {
+          "id": "report.received_at",
+          "label": "신고 접수 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "report.channel",
+          "label": "인지 경로",
+          "type": "enum",
+          "options": [
+            "112신고",
+            "현장 직접 인지",
+            "사인 체포 후 인도",
+            "기타"
+          ]
+        },
+        {
+          "id": "report.code",
+          "label": "신고 코드(대응 등급)",
+          "type": "text"
+        },
+        {
+          "id": "report.content",
+          "label": "신고 내용 요지",
+          "type": "text"
+        },
+        {
+          "id": "report.dispatch_ordered_at",
+          "label": "출동 지령 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "report.arrived_at",
+          "label": "현장 도착 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "report.officers",
+          "label": "출동 경찰관(소속·계급·성명)",
+          "type": "list:text"
+        }
       ]
     },
     {
       "id": "scene",
       "label": "현장 상황",
       "slots": [
-        { "id": "scene.on_arrival", "label": "도착 당시 현장 상황", "type": "text" },
-        { "id": "scene.observations", "label": "경찰관 관찰 사항", "type": "list:text", "$comment": "source는 observed 여야 함" }
+        {
+          "id": "scene.on_arrival",
+          "label": "도착 당시 현장 상황",
+          "type": "text"
+        },
+        {
+          "id": "scene.observations",
+          "label": "경찰관 관찰 사항",
+          "type": "list:text",
+          "$comment": "source는 observed 여야 함"
+        }
       ]
     },
     {
       "id": "suspect",
       "label": "피의자",
       "slots": [
-        { "id": "suspect.name", "label": "성명", "type": "text" },
-        { "id": "suspect.birth", "label": "생년월일", "type": "date" },
-        { "id": "suspect.address", "label": "주거", "type": "text" },
-        { "id": "suspect.residence_fixed", "label": "주거 일정 여부", "type": "enum", "options": ["일정", "부정(不定)", "확인 불가"] },
-        { "id": "suspect.identified_by", "label": "신원 확인 방법", "type": "enum", "options": ["신분증", "지문 조회", "본인 진술", "확인 불가"] },
-        { "id": "suspect.occupation", "label": "직업", "type": "text" },
-        { "id": "suspect.condition", "label": "상태(주취·부상 등)", "type": "text" },
-        { "id": "suspect.relation_to_victim", "label": "피해자와의 관계", "type": "text" }
+        {
+          "id": "suspect.name",
+          "label": "성명",
+          "type": "text"
+        },
+        {
+          "id": "suspect.birth",
+          "label": "생년월일",
+          "type": "date"
+        },
+        {
+          "id": "suspect.address",
+          "label": "주거",
+          "type": "text"
+        },
+        {
+          "id": "suspect.residence_fixed",
+          "label": "주거 일정 여부",
+          "type": "enum",
+          "options": [
+            "일정",
+            "부정(不定)",
+            "확인 불가"
+          ]
+        },
+        {
+          "id": "suspect.identified_by",
+          "label": "신원 확인 방법",
+          "type": "enum",
+          "options": [
+            "신분증",
+            "지문 조회",
+            "본인 진술",
+            "확인 불가"
+          ]
+        },
+        {
+          "id": "suspect.occupation",
+          "label": "직업",
+          "type": "text"
+        },
+        {
+          "id": "suspect.condition",
+          "label": "상태(주취·부상 등)",
+          "type": "text"
+        },
+        {
+          "id": "suspect.relation_to_victim",
+          "label": "피해자와의 관계",
+          "type": "text"
+        }
       ]
     },
     {
       "id": "victim",
       "label": "피해자",
       "slots": [
-        { "id": "victim.name", "label": "성명(또는 상호)", "type": "text" },
-        { "id": "victim.injury", "label": "피해 내용(상해 부위·정도, 손괴 물건·가액 등)", "type": "text" },
-        { "id": "victim.medical", "label": "치료·진단 여부", "type": "text" },
-        { "id": "victim.punishment_wish", "label": "처벌 의사", "type": "enum", "options": ["처벌 원함", "처벌 불원", "미정", "확인 불가"] }
+        {
+          "id": "victim.name",
+          "label": "성명(또는 상호)",
+          "type": "text"
+        },
+        {
+          "id": "victim.injury",
+          "label": "피해 내용(상해 부위·정도, 손괴 물건·가액 등)",
+          "type": "text"
+        },
+        {
+          "id": "victim.medical",
+          "label": "치료·진단 여부",
+          "type": "text"
+        },
+        {
+          "id": "victim.punishment_wish",
+          "label": "처벌 의사",
+          "type": "enum",
+          "options": [
+            "처벌 원함",
+            "처벌 불원",
+            "미정",
+            "확인 불가"
+          ]
+        }
       ]
     },
     {
       "id": "witness",
       "label": "목격자",
       "slots": [
-        { "id": "witness.list", "label": "목격자(성명·연락처·관계)", "type": "list:text" }
+        {
+          "id": "witness.list",
+          "label": "목격자(성명·연락처·관계)",
+          "type": "list:text"
+        }
       ]
     },
     {
       "id": "offense",
       "label": "범행(육하원칙)",
       "slots": [
-        { "id": "offense.ids", "label": "죄명", "type": "list:enum", "$comment": "schema/offenses/*.json 의 id" },
-        { "id": "offense.occurred_at", "label": "범행 일시(언제)", "type": "datetime" },
-        { "id": "offense.place", "label": "범행 장소(어디서)", "type": "text" },
-        { "id": "offense.target", "label": "범행 대상(누구에게·무엇을)", "type": "text" },
-        { "id": "offense.motive", "label": "동기·경위(왜)", "type": "text" },
-        { "id": "offense.method", "label": "범행 수단·방법(어떻게)", "type": "text" },
-        { "id": "offense.result", "label": "범행 결과", "type": "text" },
-        { "id": "offense.weapon", "label": "위험한 물건·흉기 사용 여부", "type": "text" }
+        {
+          "id": "offense.ids",
+          "label": "죄명",
+          "type": "list:enum",
+          "$comment": "schema/offenses/*.json 의 id"
+        },
+        {
+          "id": "offense.occurred_at",
+          "label": "범행 일시(언제)",
+          "type": "datetime"
+        },
+        {
+          "id": "offense.place",
+          "label": "범행 장소(어디서)",
+          "type": "text"
+        },
+        {
+          "id": "offense.target",
+          "label": "범행 대상(누구에게·무엇을)",
+          "type": "text"
+        },
+        {
+          "id": "offense.motive",
+          "label": "동기·경위(왜)",
+          "type": "text",
+          "hint": "'~라는 이유로', '~하던 중' 형태 (확인된 경우만)"
+        },
+        {
+          "id": "offense.method",
+          "label": "범행 수단·방법(어떻게)",
+          "type": "text",
+          "hint": "문장이 이어지도록 '~때려', '~하여', '~하는 등'으로 끝맺기 (예: 주먹으로 얼굴을 2회 때려)"
+        },
+        {
+          "id": "offense.result",
+          "label": "범행 결과",
+          "type": "text"
+        },
+        {
+          "id": "offense.weapon",
+          "label": "위험한 물건·흉기 사용 여부",
+          "type": "text"
+        }
       ]
     },
     {
       "id": "statements",
       "label": "진술",
       "slots": [
-        { "id": "statements.victim", "label": "피해자 진술 요지", "type": "text" },
-        { "id": "statements.witness", "label": "목격자 진술 요지", "type": "text" },
-        { "id": "statements.suspect", "label": "피의자 진술 요지(변명 포함)", "type": "text" },
-        { "id": "statements.suspect_favorable", "label": "피의자에게 유리한 진술·정황", "type": "text", "$comment": "쌍방폭행·정당방위 주장, 피해자 선행 행위 등. 없으면 '없음'으로 명시 입력" }
+        {
+          "id": "statements.victim",
+          "label": "피해자 진술 요지",
+          "type": "text"
+        },
+        {
+          "id": "statements.witness",
+          "label": "목격자 진술 요지",
+          "type": "text"
+        },
+        {
+          "id": "statements.suspect",
+          "label": "피의자 진술 요지(변명 포함)",
+          "type": "text"
+        },
+        {
+          "id": "statements.suspect_favorable",
+          "label": "피의자에게 유리한 진술·정황",
+          "type": "text",
+          "$comment": "쌍방폭행·정당방위 주장, 피해자 선행 행위 등. 없으면 '없음'으로 명시 입력"
+        }
       ]
     },
     {
       "id": "evidence",
       "label": "증거",
       "slots": [
-        { "id": "evidence.list", "label": "확보 증거(CCTV, 사진, 블랙박스, 진단서 등)", "type": "list:text" }
+        {
+          "id": "evidence.list",
+          "label": "확보 증거(CCTV, 사진, 블랙박스, 진단서 등)",
+          "type": "list:text"
+        }
       ]
     },
     {
       "id": "arrest",
       "label": "체포",
       "slots": [
-        { "id": "arrest.arrested_at", "label": "체포 일시", "type": "datetime" },
-        { "id": "arrest.place", "label": "체포 장소", "type": "text" },
-        { "id": "arrest.arrester", "label": "체포자", "type": "enum", "options": ["경찰관", "사인(일반인)"] },
-        { "id": "arrest.handover_at", "label": "사인 체포 시 인도받은 일시", "type": "datetime" },
-        { "id": "arrest.handover_from", "label": "사인 체포 시 인도한 사람", "type": "text" },
-        { "id": "arrest.flagrant_type", "label": "현행범 유형", "type": "enum", "options": ["현행범(범죄 실행 중)", "현행범(실행 직후)", "준현행범 1호(범인으로 불리며 추적)", "준현행범 2호(장물·흉기 등 소지)", "준현행범 3호(신체·의복의 뚜렷한 흔적)", "준현행범 4호(누구냐고 묻자 도망)"] },
-        { "id": "arrest.flagrant_basis", "label": "현행범 판단 근거(구체적 사실)", "type": "text" },
-        { "id": "arrest.identification_basis", "label": "범인 특정 근거(직접 목격·지목·인상착의 등)", "type": "text" },
-        { "id": "arrest.flight_risk_facts", "label": "도망 염려 — 구체적 사실", "type": "list:text" },
-        { "id": "arrest.evidence_destruction_facts", "label": "증거인멸 염려 — 구체적 사실", "type": "list:text" },
-        { "id": "arrest.other_necessity_facts", "label": "기타 체포 필요 사정(범행 계속·재범·피해자 위해 등)", "type": "list:text" },
-        { "id": "arrest.resistance", "label": "체포 시 저항 여부·내용", "type": "text" },
-        { "id": "arrest.restraint", "label": "수갑 등 경찰장구 사용 여부·사유", "type": "text" }
+        {
+          "id": "arrest.arrested_at",
+          "label": "체포 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "arrest.place",
+          "label": "체포 장소",
+          "type": "text"
+        },
+        {
+          "id": "arrest.arrester",
+          "label": "체포자",
+          "type": "enum",
+          "options": [
+            "경찰관",
+            "사인(일반인)"
+          ]
+        },
+        {
+          "id": "arrest.handover_at",
+          "label": "사인 체포 시 인도받은 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "arrest.handover_from",
+          "label": "사인 체포 시 인도한 사람",
+          "type": "text"
+        },
+        {
+          "id": "arrest.flagrant_type",
+          "label": "현행범 유형",
+          "type": "enum",
+          "options": [
+            "현행범(범죄 실행 중)",
+            "현행범(실행 직후)",
+            "준현행범 1호(범인으로 불리며 추적)",
+            "준현행범 2호(장물·흉기 등 소지)",
+            "준현행범 3호(신체·의복의 뚜렷한 흔적)",
+            "준현행범 4호(누구냐고 묻자 도망)"
+          ]
+        },
+        {
+          "id": "arrest.flagrant_basis",
+          "label": "현행범 판단 근거(구체적 사실)",
+          "type": "text"
+        },
+        {
+          "id": "arrest.identification_basis",
+          "label": "범인 특정 근거(직접 목격·지목·인상착의 등)",
+          "type": "text"
+        },
+        {
+          "id": "arrest.flight_risk_facts",
+          "label": "도망 염려 — 구체적 사실",
+          "type": "list:text"
+        },
+        {
+          "id": "arrest.evidence_destruction_facts",
+          "label": "증거인멸 염려 — 구체적 사실",
+          "type": "list:text"
+        },
+        {
+          "id": "arrest.other_necessity_facts",
+          "label": "기타 체포 필요 사정(범행 계속·재범·피해자 위해 등)",
+          "type": "list:text"
+        },
+        {
+          "id": "arrest.resistance",
+          "label": "체포 시 저항 여부·내용",
+          "type": "text"
+        },
+        {
+          "id": "arrest.restraint",
+          "label": "수갑 등 경찰장구 사용 여부·사유",
+          "type": "text"
+        }
       ]
     },
     {
       "id": "rights",
       "label": "권리 고지",
       "slots": [
-        { "id": "rights.notified_at", "label": "고지 일시", "type": "datetime" },
-        { "id": "rights.notified_place", "label": "고지 장소", "type": "text" },
-        { "id": "rights.notified_by", "label": "고지자", "type": "text" },
-        { "id": "rights.items", "label": "고지 내용", "type": "list:enum", "options": ["범죄사실 요지", "체포 이유", "변호인 선임권", "변명 기회", "진술거부권"] },
-        { "id": "rights.response", "label": "피의자 반응·확인 방법", "type": "text" }
+        {
+          "id": "rights.notified_at",
+          "label": "고지 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "rights.notified_place",
+          "label": "고지 장소",
+          "type": "text"
+        },
+        {
+          "id": "rights.notified_by",
+          "label": "고지자",
+          "type": "text"
+        },
+        {
+          "id": "rights.items",
+          "label": "고지 내용",
+          "type": "list:enum",
+          "options": [
+            "범죄사실 요지",
+            "체포 이유",
+            "변호인 선임권",
+            "변명 기회",
+            "진술거부권"
+          ]
+        },
+        {
+          "id": "rights.response",
+          "label": "피의자 반응·확인 방법",
+          "type": "text"
+        }
       ]
     },
     {
       "id": "post",
       "label": "체포 후 조치",
       "slots": [
-        { "id": "post.notified_person", "label": "체포 통지 대상", "type": "text" },
-        { "id": "post.notified_at", "label": "체포 통지 일시", "type": "datetime" },
-        { "id": "post.medical", "label": "피의자·피해자 의료 조치", "type": "text" },
-        { "id": "post.transfer", "label": "인계(지구대 → 수사부서 등)", "type": "text" },
-        { "id": "post.other_actions", "label": "기타 조치(피해자 보호·분리, 증거 확보 등)", "type": "list:text" }
+        {
+          "id": "post.notified_person",
+          "label": "체포 통지 대상",
+          "type": "text"
+        },
+        {
+          "id": "post.notified_at",
+          "label": "체포 통지 일시",
+          "type": "datetime"
+        },
+        {
+          "id": "post.medical",
+          "label": "피의자·피해자 의료 조치",
+          "type": "text"
+        },
+        {
+          "id": "post.transfer",
+          "label": "인계(지구대 → 수사부서 등)",
+          "type": "text"
+        },
+        {
+          "id": "post.other_actions",
+          "label": "기타 조치(피해자 보호·분리, 증거 확보 등)",
+          "type": "list:text"
+        }
       ]
     }
   ]

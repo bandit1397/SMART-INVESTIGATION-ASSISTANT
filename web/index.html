@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1a2b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>SIS 현장 수사서류</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <div>
+        <div class="brand-title">SIS 현장 수사서류</div>
+        <div class="brand-sub" id="caseTitle">사건 없음</div>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+  </header>
+  <div class="progress" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="notice">가상 사건 전용 · 실제 개인정보 입력 금지 · 최종 판단은 담당 경찰관</div>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav class="bottomnav" id="nav">
+    <button data-view="home"><span class="ico">⌂</span>사건</button>
+    <button data-view="ask"><span class="ico">?</span>질문<i class="badge" id="badgeAsk"></i></button>
+    <button data-view="input"><span class="ico">✎</span>입력</button>
+    <button data-view="check"><span class="ico">⚖</span>검증<i class="badge red" id="badgeCheck"></i></button>
+    <button data-view="draft"><span class="ico">▤</span>초안</button>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
