@@ -1,0 +1,66 @@
+{
+  "id": "dispatch_report",
+  "name": "수사보고(출동 및 현장 조치)",
+  "version": "0.1.0",
+  "principle": "신고부터 현장 조치까지 시간순으로, 경찰관 관찰 사실과 관계인 진술을 구분하여 기재한다.",
+  "sections": [
+    {
+      "id": "report",
+      "title": "1. 신고 내용",
+      "items": [
+        { "id": "received", "label": "신고 접수 일시", "slots": ["report.received_at"], "required": true, "priority": 1, "question": "신고 접수 시각은 언제입니까?" },
+        { "id": "channel", "label": "인지 경로", "slots": ["report.channel"], "required": true, "priority": 2, "question": "112 신고입니까, 현장 직접 인지입니까?", "quick_answers": ["112신고", "현장 직접 인지", "사인 체포 후 인도"] },
+        { "id": "content", "label": "신고 내용 요지", "slots": ["report.content"], "required": { "eq": ["report.channel", "112신고"] }, "priority": 1, "question": "신고 내용 요지는 무엇입니까?" }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "title": "2. 출동 경위",
+      "items": [
+        { "id": "ordered", "label": "출동 지령 일시", "slots": ["report.dispatch_ordered_at"], "required": false, "priority": 3, "question": "출동 지령 시각은 언제입니까?" },
+        { "id": "arrived", "label": "현장 도착 일시", "slots": ["report.arrived_at"], "required": true, "priority": 1, "question": "현장 도착 시각은 언제입니까?", "quick_answers": ["지금 기록"] },
+        { "id": "officers", "label": "출동 경찰관", "slots": ["report.officers"], "required": true, "priority": 2, "question": "출동한 경찰관(소속·계급·성명)은 누구입니까?" }
+      ]
+    },
+    {
+      "id": "scene",
+      "title": "3. 현장 상황",
+      "items": [
+        { "id": "on_arrival", "label": "도착 당시 상황", "slots": ["scene.on_arrival"], "required": true, "priority": 1, "question": "도착 당시 현장은 어떤 상황이었습니까?" },
+        { "id": "observations", "label": "경찰관 관찰 사항", "slots": ["scene.observations"], "required": false, "priority": 2, "observed_only": true, "question": "직접 확인한 사항(상처, 파손, 주취 상태 등)이 있습니까?" }
+      ]
+    },
+    {
+      "id": "statements",
+      "title": "4. 관계인 진술",
+      "items": [
+        { "id": "victim", "label": "피해자 진술", "slots": ["statements.victim"], "required": false, "priority": 2, "question": "피해자는 무엇이라고 진술했습니까?" },
+        { "id": "witness", "label": "목격자 진술", "slots": ["statements.witness"], "required": false, "priority": 3, "question": "목격자 진술이 있습니까?" },
+        { "id": "suspect", "label": "피의자 진술", "slots": ["statements.suspect"], "required": true, "priority": 2, "question": "피의자는 무엇이라고 진술(변명)했습니까? 진술을 거부했다면 '진술 거부'라고 답하세요.", "quick_answers": ["범행 인정", "범행 부인", "진술 거부", "주취로 진술 불가"] },
+        { "id": "favorable", "label": "피의자에게 유리한 진술·정황", "slots": ["statements.suspect_favorable"], "required": true, "priority": 2, "question": "피의자에게 유리한 진술이나 정황(쌍방폭행 주장, 피해자 선행 행위 등)이 있습니까? 없으면 '없음'.", "quick_answers": ["없음", "쌍방폭행 주장", "피해자가 먼저 때렸다고 주장", "정당방위 주장"] }
+      ]
+    },
+    {
+      "id": "confirmed",
+      "title": "5. 확인 사항",
+      "items": [
+        { "id": "evidence", "label": "확보·확인 증거", "slots": ["evidence.list"], "required": false, "priority": 3, "question": "확보하거나 확인한 증거(CCTV, 사진, 블랙박스 등)가 있습니까?", "quick_answers": ["업소 CCTV 확인(영상 확보 요청)", "피해 부위 사진 촬영", "파손 물건 사진 촬영", "없음"] }
+      ]
+    },
+    {
+      "id": "actions",
+      "title": "6. 조치 사항",
+      "items": [
+        { "id": "actions", "label": "현장 조치", "slots": ["post.other_actions"], "required": true, "priority": 2, "question": "현장에서 어떤 조치를 했습니까? (분리, 체포, 귀가 조치, 인계 등)" },
+        { "id": "medical", "label": "의료 조치", "slots": ["post.medical"], "required": false, "priority": 4, "question": "의료 조치가 있었습니까?" },
+        { "id": "victim_will", "label": "피해자 처벌 의사", "slots": ["victim.punishment_wish"], "required": { "offense_flag": "victim_will_required" }, "priority": 2, "question": "피해자는 처벌을 원합니까?", "quick_answers": ["처벌 원함", "처벌 불원", "미정"] }
+      ]
+    }
+  ],
+  "rule_sets": ["common"],
+  "output": {
+    "title": "수사보고(출동 및 현장 조치 결과)",
+    "sections": ["report", "dispatch", "scene", "statements", "confirmed", "actions"],
+    "missing_render": "[미확인: {label}]"
+  }
+}

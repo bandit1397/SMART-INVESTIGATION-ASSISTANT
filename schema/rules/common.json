@@ -1,0 +1,18 @@
+{
+  "id": "common",
+  "name": "공통 검증 규칙",
+  "version": "0.1.0",
+  "$comment": "when 조건이 참이면 규칙 위반(발동). severity: block=확정 불가, warn=경고(검토 후 진행 가능), info=안내",
+  "rules": [
+    { "id": "C01_UNCONFIRMED", "severity": "block", "when": { "any_source_in_document": "unconfirmed" }, "message": "근거가 '미확인'인 항목이 초안에 포함되어 있습니다. 확인하거나 삭제해야 확정할 수 있습니다." },
+    { "id": "C02_OBSERVED_ONLY", "severity": "block", "when": { "source_not": ["scene.observations", "observed"] }, "message": "'경찰관 관찰 사항'에는 경찰관이 직접 확인한 사실만 기재할 수 있습니다. 진술은 진술란으로 옮기세요." },
+    { "id": "C03_FAVORABLE_MISSING", "severity": "block", "when": { "empty": "statements.suspect_favorable" }, "message": "피의자에게 유리한 진술·정황 란이 비어 있습니다. 없으면 '없음'으로 명시해야 합니다(객관의무)." },
+    { "id": "C04_TIME_ORDER_REPORT", "severity": "warn", "when": { "before": ["report.arrived_at", "report.received_at"] }, "message": "현장 도착 시각이 신고 접수 시각보다 빠릅니다." },
+    { "id": "C05_TIME_ORDER_OFFENSE", "severity": "warn", "when": { "before": ["report.received_at", "offense.occurred_at"], "unless": { "eq": ["report.channel", "현장 직접 인지"] } }, "message": "범행 시각이 신고 접수 시각보다 늦습니다. 범행이 계속 중이었던 경우가 아니라면 시각을 확인하세요." },
+    { "id": "C06_ID_BY_STATEMENT", "severity": "warn", "when": { "eq": ["suspect.identified_by", "본인 진술"] }, "message": "피의자 신원이 본인 진술로만 확인되었습니다. 신분증·지문 조회로 확인을 권장합니다." },
+    { "id": "C07_VICTIM_WILL_NEEDED", "severity": "warn", "when": { "all": [ { "offense_flag": "victim_will_required" }, { "empty": "victim.punishment_wish" } ] }, "message": "반의사불벌죄입니다. 피해자의 처벌 의사를 확인하세요." },
+    { "id": "C08_VICTIM_NO_PUNISH", "severity": "warn", "when": { "all": [ { "offense_flag": "victim_will_required" }, { "eq": ["victim.punishment_wish", "처벌 불원"] } ] }, "message": "반의사불벌죄에서 피해자가 처벌을 원하지 않습니다(공소권 없음 사안). 사건 처리 방향을 검토하세요." },
+    { "id": "C09_UPGRADE_WEAPON", "severity": "info", "when": { "all": [ { "offense_has": "assault" }, { "filled": "offense.weapon" } ] }, "message": "위험한 물건 사용 정황이 있습니다. 특수폭행(형법 제261조) 해당 여부를 검토하세요." },
+    { "id": "C10_UPGRADE_INJURY", "severity": "info", "when": { "all": [ { "offense_has": "assault" }, { "not": { "offense_has": "injury" } }, { "filled": "victim.injury" } ] }, "message": "피해자에게 상처가 확인됩니다. 상해 또는 폭행치상 해당 여부를 검토하세요." }
+  ]
+}

@@ -1,0 +1,116 @@
+# 스키마 명세 (SCHEMA) — v0.1
+
+1단계 **규칙 엔진**은 이 문서의 규칙대로 `schema/` 의 JSON을 해석한다.
+서류 항목이나 죄명을 추가할 때는 코드를 고치지 않고 JSON만 수정한다 (NFR-06).
+
+```
+schema/
+├─ case_model.json          사건 슬롯 정의 (모든 서류가 공유)
+├─ documents/               서류별 필수항목·역질문·출력 틀
+│   ├─ crime_facts.json       범죄사실
+│   ├─ arrest_report.json     현행범인체포서
+│   └─ dispatch_report.json   수사보고(출동 및 현장 조치)
+├─ offenses/                죄명별 구성요건·법정형·플래그·범죄사실 문장 틀
+│   ├─ assault.json  injury.json  obstruction.json
+│   └─ property_damage.json  trespass.json  minor_drunken_disorder.json
+└─ rules/                   검증 규칙
+    ├─ common.json            모든 서류 공통
+    └─ arrest.json            현행범 체포 전용
+scenarios/                  가상 사건 시나리오 (1단계 인수 테스트 데이터)
+```
+
+---
+
+## 1. 슬롯 값 형식
+
+```jsonc
+// 단일 값
+"offense.place": { "value": "가상로 20 가상편의점 내", "source": "observed" }
+
+// 목록형(list:*) — 항목마다 근거 태그를 붙인다
+"scene.observations": [
+  { "value": "피의자에게서 술 냄새", "source": "observed" },
+  { "value": "서랍이 열려 있었다고 말함", "source": "statement:victim" }
+]
+
+// 선택형 목록(list:enum) — 값 배열 + 근거 1개
+"rights.items": { "value": ["범죄사실 요지", "체포 이유"], "source": "observed" }
+```
+
+**근거 태그(source)**: `observed` · `statement:victim` · `statement:witness` · `statement:suspect` · `statement:reporter` · `document` · `unconfirmed`
+
+**"채워짐(filled)" 판정**: 값이 있고, 빈 문자열이나 빈 배열이 아니며, 근거가 `unconfirmed` 가 아닌 경우.
+
+## 2. 서류 항목(item)
+
+| 필드 | 의미 |
+|---|---|
+| `id` | 서류 내 고유 ID (시나리오 `expected.missing` 에서 참조) |
+| `slots` | 이 항목을 이루는 슬롯 목록 |
+| `match` | `"all"`(기본): 모든 슬롯이 채워져야 충족 / `"any"`: 하나만 채워져도 충족 |
+| `required` | `true` / `false` / **조건식** (조건이 참일 때만 필수) |
+| `priority` | 역질문 순서 (1이 가장 먼저). 같으면 스키마에 적힌 순서 |
+| `question` | 누락 시 역질문 문장 |
+| `quick_answers` | 빠른 답변 버튼 (선택 후 수정 가능) |
+| `observed_only` | `true` 이면 근거가 `observed` 인 값만 허용 (규칙 C02) |
+
+**섹션 특수 필드**
+- `include_document: "crime_facts"`: 해당 서류의 항목을 모두 포함한다. 하나라도 누락되면 섹션 ID(예: `facts`)를 누락으로 보고한다.
+- `include_offense_elements: true`: 선택한 죄명의 `elements` 를 필수항목으로 추가한다 (`required: false` 로 적힌 요소는 제외).
+
+## 3. 조건식 DSL
+
+규칙의 `when` 과 항목의 `required` 에 쓴다. **비교 대상 슬롯 중 하나라도 비어 있으면 비교 연산은 거짓**이다.
+
+| 연산 | 형식 | 참이 되는 경우 |
+|---|---|---|
+| `filled` | `{"filled": "slot"}` | 슬롯이 채워짐 |
+| `empty` | `{"empty": "slot"}` | 슬롯이 비어 있음 (unconfirmed 포함) |
+| `eq` | `{"eq": ["slot", 값]}` | 값이 같음 |
+| `in` | `{"in": ["slot", [값...]]}` | 값이 목록에 있음 |
+| `before` | `{"before": ["a", "b"]}` | 일시 a 가 b 보다 이름 |
+| `minutes_between_gt` | `{"minutes_between_gt": ["a", "b", n]}` | b − a > n 분 |
+| `list_missing` | `{"list_missing": ["slot", [필수값...]]}` | 필수값 중 빠진 것이 있음 (슬롯이 비어 있어도 참) |
+| `only_boilerplate` | `{"only_boilerplate": ["slot", ...]}` | 슬롯들에 항목이 1개 이상 있고, **모두** `params.boilerplate_patterns` 정규식에 맞음 |
+| `source_not` | `{"source_not": ["slot", "tag"]}` | 목록 중 근거가 tag 가 아닌 항목이 있음 |
+| `any_source_in_document` | `{"any_source_in_document": "tag"}` | 해당 서류에 쓰인 슬롯 중 근거가 tag 인 것이 있음 |
+| `offense_has` | `{"offense_has": "id"}` | 선택한 죄명에 id 가 있음 |
+| `offense_flag` | `{"offense_flag": "flag"}` | 선택한 죄명 중 **하나라도** flag 가 true |
+| `offense_all_flag` | `{"offense_all_flag": "flag"}` | 선택한 죄명이 **모두** flag 가 true (예: 경미사건만 있는 경우) |
+| `all` / `any` / `not` | `{"all": [...]}` | 논리 결합 |
+| `unless` | 규칙의 `when` 안에 함께 쓰는 예외 조건 | unless 가 참이면 발동하지 않음 |
+
+## 4. 규칙 등급
+
+| severity | 의미 | 확정 |
+|---|---|---|
+| `block` | 법적 요건 결여 또는 기재 원칙 위반 | **불가** |
+| `warn` | 검토가 필요한 사정 | 경찰관 확인 후 가능 |
+| `info` | 기한·절차 안내 | 가능 |
+
+## 5. 출력 틀
+
+- `{slot.id}` 는 슬롯 값으로 치환한다.
+- **필수 슬롯이 비어 있으면** `[미확인: 라벨]` 로 표시한다 → 규칙 C01 때문에 확정되지 않는다.
+- **선택 슬롯이 비어 있으면** 그 구(句)를 생략한다 (예: 동기 불명이면 동기 부분을 쓰지 않음).
+- 목록형 슬롯은 `, ` 로 연결한다.
+- 2단계 LLM 다듬기는 이 템플릿 결과를 입력으로 받고, **슬롯에 없는 사실을 추가하면 결과를 버린다**.
+
+## 6. 시나리오 형식 (`scenarios/*.json`)
+
+| 필드 | 의미 |
+|---|---|
+| `narrative` | 현장 경찰관의 구어체 진술 (2·3단계 분류 테스트용) |
+| `slots` | 진술에서 추출되어야 할 정답 슬롯 |
+| `expected.missing` | 서류별 누락 항목 ID |
+| `expected.block / warn / info` | 발동해야 하는 규칙 ID (빠짐도 넘침도 없이 정확히 일치) |
+
+| ID | 사례 | 확인 대상 |
+|---|---|---|
+| S01 | 주점 폭행, 첫 진술만 입력 | 역질문 목록, 반의사불벌 경고 |
+| S02 | 편의점 업무방해, 모든 항목 입력 | 정상 생성 (기준 사례) |
+| S03 | 식당 음주소란(경범), 주거 일정 | 제214조 체포 차단 |
+| S04 | 노상 상해, 쌍방폭행 주장 | 유리한 진술 누락 차단, 상투 문구, 시간 경과 |
+| S05 | 주거침입, 이웃 주민이 체포 | 인도 일시 누락, 관찰란 진술 혼입, 신원확인 |
+
+> 모든 시나리오는 가상이다. 인명은 '○가명', 주소는 '가상시 가상구'를 쓴다.

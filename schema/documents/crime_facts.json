@@ -1,0 +1,27 @@
+{
+  "id": "crime_facts",
+  "name": "범죄사실",
+  "version": "0.1.0",
+  "principle": "육하원칙 + 선택된 죄명의 구성요건(schema/offenses/*.json elements)을 모두 충족해야 한다. 확인되지 않은 동기는 쓰지 않는다.",
+  "include_offense_elements": true,
+  "sections": [
+    {
+      "id": "who_when_where",
+      "title": "육하원칙",
+      "items": [
+        { "id": "who", "label": "누가(피의자)", "slots": ["suspect.name"], "required": true, "priority": 1, "question": "피의자의 성명은 무엇입니까? (신원 미확인 시 인상착의)" },
+        { "id": "when", "label": "언제(범행 일시)", "slots": ["offense.occurred_at"], "required": true, "priority": 1, "question": "범행 일시는 정확히 언제입니까? (분 단위, 모르면 '경'으로 추정 범위)", "quick_answers": ["지금 시각 기준 직전", "신고 접수 직전", "CCTV로 확인 필요"] },
+        { "id": "where", "label": "어디서(범행 장소)", "slots": ["offense.place"], "required": true, "priority": 1, "question": "범행 장소의 정확한 주소와 세부 위치는 어디입니까? (예: OO구 OO로 12, 1층 'OO주점' 내 계산대 앞)" },
+        { "id": "whom", "label": "누구에게·무엇을", "slots": ["victim.name", "offense.target"], "match": "any", "required": true, "priority": 2, "question": "범행 대상(피해자 또는 피해 물건)은 누구·무엇입니까?" },
+        { "id": "why", "label": "왜(동기·경위)", "slots": ["offense.motive"], "required": false, "priority": 4, "question": "범행 동기나 경위가 확인되었습니까? 확인되지 않았다면 '불명'으로 답하세요.", "quick_answers": ["시비 끝에", "술값 문제로", "말다툼 중", "동기 불명(쓰지 않음)"] },
+        { "id": "how", "label": "어떻게(수단·방법)", "slots": ["offense.method"], "required": true, "priority": 1, "question": "구체적인 범행 수단과 방법은 무엇입니까? (행위·횟수·부위)" }
+      ]
+    }
+  ],
+  "output": {
+    "header": "피의자 {suspect.name}({suspect.birth}생, {suspect.occupation})은(는) 피해자 {victim.name}와(과) {suspect.relation_to_victim} 관계이다.",
+    "body": "for_each_offense:fact_template",
+    "join": "\n\n",
+    "missing_render": "[미확인: {label}]"
+  }
+}
