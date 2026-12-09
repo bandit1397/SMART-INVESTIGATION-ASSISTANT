@@ -7,6 +7,8 @@ r"""SIS 개발용 서버 (표준 라이브러리 + 음성 인식).
 API
     GET  /api/health       서버·음성 인식 상태
     POST /api/transcribe   녹음 파일(본문 그대로) → {"text": ...}. 녹음은 변환 직후 삭제한다.
+    POST /api/ai/polish    초안 문장 다듬기 (외부 AI, .env 에 키 필요)
+    POST /api/ai/offense   정황으로 죄명 후보 찾기 (외부 AI)
 
 스마트폰 접속(HTTPS, 권장):
     tailscale serve --bg 8080     # https://<PC이름>.<tailnet>.ts.net 으로 접속
@@ -66,6 +68,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if self.path.startswith("/api/ai/"):
+            return self._ai()
         if self.path != "/api/transcribe":
             self.send_error(404)
             return
@@ -95,13 +99,41 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except OSError:
                 pass
 
+    def _ai(self):
+        import sis_llm
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > 300_000:
+            return self._json(413, {"error": "요청이 비었거나 너무 큽니다."})
+        try:
+            req = json.loads(self.rfile.read(n).decode("utf-8"))
+        except ValueError:
+            return self._json(400, {"error": "JSON 형식이 아닙니다."})
+        if not sis_llm.status()["ok"]:
+            return self._json(503, {"error": "AI 가 설정되지 않았습니다.", **sis_llm.status()})
+        try:
+            if self.path == "/api/ai/polish":
+                res = sis_llm.polish(str(req.get("section", "")), str(req.get("draft", "")), [str(x) for x in req.get("facts", [])],
+                                     [str(x) for x in req.get("transcripts", [])], [str(x) for x in req.get("offenses", [])])
+            elif self.path == "/api/ai/offense":
+                res = sis_llm.suggest_offense(str(req.get("narrative", "")), req.get("known", []), req.get("slots", []))
+            else:
+                return self._json(404, {"error": "없는 주소"})
+            return self._json(200, res)
+        except Exception as e:  # noqa: BLE001
+            return self._json(502, {"error": str(e)})
+
     def _health(self):
         try:
             import sis_ai
             w = sis_ai.whisper_status()
         except Exception as e:  # noqa: BLE001
             w = {"ok": False, "error": str(e)}
-        return self._json(200, {"ok": True, "whisper": w})
+        try:
+            import sis_llm
+            a = sis_llm.status()
+        except Exception as e:  # noqa: BLE001
+            a = {"ok": False, "error": str(e)}
+        return self._json(200, {"ok": True, "whisper": w, "ai": a})
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")

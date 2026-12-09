@@ -21,7 +21,7 @@ const TIME_KEYS = [
   ['arrest.arrested_at', /체포|붙잡|검거/],
   ['post.notified_at', /통지|가족.{0,4}연락/],
   ['report.received_at', /신고|접수/],
-  ['offense.occurred_at', /폭행|때리|때렸|때려|싸우|싸움|행패|소란|난동|침입|들어가|들어왔|부수|부쉈|깨뜨|던지|주정/],
+  ['offense.occurred_at', /폭행|때리|때렸|때려|싸우|싸움|행패|소란|난동|침입|들어가|들어왔|부수|부쉈|깨뜨|던지|주정|훔치|훔쳐|훔쳤|가져갔|속여|속였|협박/],
 ];
 
 const ROLE = '피해자|목격자|피의자|가해자|신고자|행인|점원|직원|주인|사장|업주|이웃|옆집 사람|옆집 주민|경비원?|손님 ?[가-힣]{0,3}';
@@ -35,7 +35,7 @@ const ROLE_SLOT = { 'statement:victim': 'statements.victim', 'statement:witness'
 const STATEMENT_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은|께서|분이|분은)?\\s+(.+?(?:다|라|요|어|야|지))\\s*(?:라고|고)\\s*(?:진술|말|했|하더|그러|함|얘기|주장)`, 'g');
 const HEARSAY_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은)?\\s+(.+?)(았|었|였|했)대`, 'g');
 
-const ACT = /때리|때렸|때려|폭행했|폭행하|밀쳤|밀쳐|밀어|걷어차|걷어찼|발로 찼|멱살|던지|던졌|부수|부쉈|깨뜨|깼|욕하|욕을|욕설|소리 ?지르|소리를 지르|주정|행패|난동|침입|들어가|들어왔|훔치/;
+const ACT = /때리|때렸|때려|폭행했|폭행하|밀쳤|밀쳐|밀어|걷어차|걷어찼|발로 찼|멱살|던지|던졌|부수|부쉈|깨뜨|깼|욕하|욕을|욕설|소리 ?지르|소리를 지르|주정|행패|난동|침입|들어가|들어왔|훔치|훔쳐|훔쳤|가져갔|가지고 나갔|들고 나갔|속여|속였|죽여 버|죽인다|협박/;
 const INJURY = /코피|출혈|피를|피가|상처|멍이|멍들|부어|부종|골절|찢어|열상|다쳤|다친/;
 
 // ---------------------------------------------------------------- 문장 다듬기
@@ -49,6 +49,63 @@ const ENDINGS = [
   [/있어$/, '있다'], [/없어$/, '없다'], [/거야$/, '것이다'], [/이야$/, '이다'], [/해서$/, '하였다'], [/하니까$/, '하였다'], [/라니까$/, '라고 하였다'],
   [/하고$/, '하였다'], [/해$/, '함'],
 ];
+/** 행위 표현 정리: 음성 인식 오타·횟수 표기 ('두 대' → '2회', '주목으로' → '주먹으로') */
+const KCOUNT = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+export function normalizeAct(s) {
+  return String(s)
+    .replace(/주목으로/g, '주먹으로').replace(/주목을/g, '주먹을')
+    .replace(/(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:대|번|차례)(?![가-힣])/g, (m, k) => `${KCOUNT[k]}회`)
+    .replace(/(\d+)\s*(?:번|차례)(?![가-힣])/g, '$1회')
+    .replace(/때리고\s*(?=폭행)/g, '때려 ')
+    .replace(/\s{2,}/g, ' ').trim();
+}
+
+/** '피해자는 음식점 종업원으로 이름은 김미숵 20대 나이 20살' → { name, age, job, text: '김미숵(20세, 음식점 종업원)' } */
+export function victimInfo(t) {
+  const name = /(?:이름은|이름이|성명은|성명이)\s*([가-힣]{2,4})(?=\s|이고|이며|입니다|이에요|예요|,|$)/.exec(t)?.[1]
+    || /피해자(?:는|가|인)?\s+([가-힣]{2,4})(?:\s*씨)?(?:\(|,|\s+\d)/.exec(t)?.[1];
+  if (!name || /^(피해자|피의자|음식점|종업원|손님)$/.test(name)) return null;
+  const age = /(?:나이(?:는|가)?\s*)?(\d{1,3})\s*(?:살|세)/.exec(t)?.[1];
+  const job = /피해자(?:는|가)\s+((?:(?!피해자)[가-힣 ]){2,15}?)(?:으로|로|이고|이며|인데)\s+(?:이름|성명|나이)/.exec(t)?.[1]?.trim();
+  const extra = [age && `${age}세`, job].filter(Boolean).join(', ');
+  return { name, age, job, text: extra ? `${name}(${extra})` : name };
+}
+
+/** 정황으로 죄명 추정 (AI 가 없을 때). id 가 있으면 등록된 죄명, 없으면 이름·조문만 */
+const OFFENSE_RULES = [
+  { id: 'injury', re: /(때리|때렸|때려|폭행|밀쳐|밀어|걷어차|발로\s*차|멱살).*(피가|출혈|코피|골절|부러|찢어|멍|다쳐|다쳤|부상|상처|전치|진단)|(피가|출혈|코피|골절|부러|찢어|다쳐|다쳤|부상|상처).*(때리|때렸|때려|폭행|밀쳐|걷어차)/, why: '폭행 + 상처' },
+  { id: 'assault', re: /때리|때렸|때려|폭행|밀치|밀쳐|멱살|뺨|걷어차|발로\s*차|주먹|침을\s*뱉/, why: '신체에 대한 유형력' },
+  { id: 'obstruction', re: /(영업|업무|장사|계산대|손님).{0,25}(방해|못\s*하|나가|난동|행패|소란)|난동|행패/, why: '업무·영업 방해' },
+  { id: 'property_damage', re: /부수|부쉈|깨뜨|깨트|깨졌|파손|부서|망가뜨|찢었|발로\s*차서\s*(?:문|유리|차)/, why: '물건 파손' },
+  { id: 'trespass', re: /(집|주거|방|현관|건물|사무실|가게).{0,12}(들어와|들어갔|들어가|침입)|무단\s*(?:으로\s*)?(?:들어|침입)/, why: '허락 없이 들어감' },
+  { id: 'minor_drunken_disorder', re: /(술|취한|취해).{0,30}(주정|소란|시끄럽|고성|소리\s*지르)/, why: '술 취해 소란' },
+  { name: '절도', law: '형법', article: '제329조', re: /훔치|훔쳐|훔쳤|절취|몰래.{0,12}(가져|들고|넣)|계산\s*(?:을\s*)?(?:안|않)\s*하고.{0,10}(나가|가져)/, why: '남의 물건을 몰래 가져감' },
+  { name: '사기', law: '형법', article: '제347조 제1항', re: /속여|속이|속였|거짓말.{0,12}(돈|받|빌려)|먹튀|무전취식|돈.{0,6}(?:안|않)\s*내|돈\s*없이.{0,8}(먹|마시)/, why: '속여서 재물·이익을 얻음' },
+  { name: '협박', law: '형법', article: '제283조 제1항', re: /죽여|죽인다|죽이겠|가만\s*안\s*둬|가만두지|협박|해치겠|불\s*지르겠/, why: '해악을 알림' },
+  { name: '모욕', law: '형법', article: '제311조', re: /(사람들|손님들|여러\s*사람|공개|공연히).{0,25}(욕|모욕)|(욕|모욕).{0,25}(사람들|손님들|여러\s*사람)/, why: '여러 사람 앞에서 욕설' },
+  { name: '공무집행방해', law: '형법', article: '제136조 제1항', re: /(경찰|경찰관|순경|경장|경사|구급대원).{0,15}(때리|때렸|폭행|밀치|밀쳐|발로|침을|멱살|걷어차)/, why: '직무 중 공무원에 대한 폭행' },
+];
+export function guessOffenses(text) {
+  const t = String(text || '');
+  const out = [];
+  for (const r of OFFENSE_RULES) {
+    if (!r.re.test(t)) continue;
+    if (r.id === 'assault' && out.some((o) => o.id === 'injury')) continue; // 상처가 있으면 상해 우선
+    out.push({ id: r.id || null, name: r.name || null, law: r.law || '', article: r.article || '', why: r.why });
+  }
+  return out;
+}
+
+/** 범행 방법 칸: 피해자 인적사항·장소 앞부분과 끝의 죄명 동사를 덜어낸다 ('…20살에게 주먹으로 얼굴을 2회 때려 폭행하였다' → '주먹으로 얼굴을 2회 때려') */
+export function methodOnly(s) {
+  let t = normalizeAct(s);
+  const i = t.lastIndexOf('에게 ');
+  if (i > 0 && i < t.length - 6) t = t.slice(i + 3);
+  else t = t.replace(/^.{0,30}?에서\s+/, '');
+  t = t.replace(/\s*(?:하여|하고)?\s*폭행(?:하였다|했다|했어|함)\.?$/, '').replace(/때리고$/, '때려').trim();
+  return t;
+}
+
 export function formalize(s) {
   let t = String(s || '').replace(/\s+/g, ' ').trim().replace(/[,.。!?~…]+$/, '').trim();
   for (let i = 0; i < 3; i++) t = t.replace(LEAD, '').replace(SUBJ, '');
@@ -187,6 +244,8 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
       };
       let key = nearest(winAfter.slice(0, 40));
       if (!key) key = nearest(winBefore.slice(-15));
+      // 시각 뒤 문장이 길어도 다른 핵심어 없이 범행 동사만 있으면 범행 일시로 본다
+      if (!key) { const k2 = nearest(winAfter); if (k2 && k2[0] === 'offense.occurred_at') key = k2; }
       if (!key) return;
       const [sid] = key;
       // 체포 '하려고' 는 아직 체포 전
@@ -258,7 +317,9 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
       // 범행 방법·장소 (경찰관이 직접 본 행위)
       if (ACT.test(c) && !quoted && !/신고/.test(c)) {
         const body = formalize(stripArrival(stripTimes(c)));
-        if (body.length > 5) add('offense.method', body, 'observed', s, 'check', '행위 표현');
+        if (body.length > 5) add('offense.method', methodOnly(body), 'observed', s, 'check', '행위 표현');
+        const vi = victimInfo(s);
+        if (vi) add('victim.name', vi.text, 'observed', s, 'check', '피해자 인적사항');
         const pl = placeBefore(c, ACT);
         if (pl) add('offense.place', pl, 'observed', s, 'check');
       }
@@ -308,7 +369,7 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
       if (/근처\s*사는|주거\s*(?:가\s*)?일정|주소.{0,4}확인|집이\s*근처/.test(c)) add('suspect.residence_fixed', '일정', 'document', s, 'check');
       if (/주소.{0,6}(?:거부|모른|말\s*안|대답\s*안)|노숙|주거\s*(?:가\s*)?(?:없|불분명)/.test(c)) add('suspect.residence_fixed', '부정(不定)', 'observed', s, 'check');
       const nm = /(?:이름은|성명은|이름이)\s*([가-힣]{2,4})/.exec(c);
-      if (nm && !/^본인/.test(nm[1])) add('suspect.name', nm[1], /본인이|말한/.test(s) ? 'statement:suspect' : 'document', s, 'check');
+      if (nm && !/^본인/.test(nm[1]) && !(victimInfo(s)?.name === nm[1])) add('suspect.name', nm[1], /본인이|말한/.test(s) ? 'statement:suspect' : 'document', s, 'check');
 
       // 처벌 의사
       if (/처벌(?:을)?\s*(?:원하지\s*않|안\s*원|불원)|합의했/.test(c)) add('victim.punishment_wish', '처벌 불원', 'statement:victim', s, 'high');

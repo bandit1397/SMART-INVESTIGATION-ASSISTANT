@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSchema, evaluate, render, toPlainText, blanksOf } from '../web/engine.js';
-import { classifyNarrative, classifyAnswer } from '../web/classify.js';
+import { classifyNarrative, classifyAnswer, guessOffenses } from '../web/classify.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async (p) => JSON.parse(fs.readFileSync(path.join(root, 'schema', p), 'utf8'));
@@ -85,6 +85,22 @@ for (const name of schema.index.scenarios) {
   if (showRender) {
     for (const [doc, r] of Object.entries(drafts)) console.log(`\n----- ${r.title} -----\n${toPlainText(r)}\n`);
   }
+}
+// 추가 말하기 + 죄명 추정 (scenarios/narratives_extra.json)
+{
+  const X = JSON.parse(fs.readFileSync(path.join(root, 'scenarios', 'narratives_extra.json'), 'utf8'));
+  let bad = 0;
+  for (const t of X.cases) {
+    const cands = classifyNarrative(t.text, { now: new Date(t.now) });
+    const errs = [];
+    for (const [sid, want] of Object.entries(t.has || {})) if (!cands.some((x) => x.id === sid && JSON.stringify(x.value) === JSON.stringify(want))) errs.push(`${sid}: 기대 ${JSON.stringify(want)} / 후보 ${JSON.stringify(cands.filter((x) => x.id === sid).map((x) => x.value))}`);
+    for (const sid of t.absent || []) if (cands.some((x) => x.id === sid)) errs.push(`${sid} 가 나오면 안 됨`);
+    const g = guessOffenses(t.text).map((o) => o.id || o.name);
+    for (const o of t.offenses || []) if (!g.includes(o)) errs.push(`죄명 추정: 기대 ${o} / 결과 ${g.join(',')}`);
+    if (errs.length) { bad++; console.log(`FAIL  말하기 "${t.text.slice(0, 30)}…"`); errs.forEach((e) => console.log(`      ✗ ${e}`)); }
+  }
+  console.log(`${bad ? 'FAIL' : 'PASS'}  추가 말하기·죄명 추정 ${X.cases.length - bad}/${X.cases.length}`);
+  if (bad) failed++;
 }
 // 질문별 답변 분류 (scenarios/answers.json)
 {

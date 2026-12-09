@@ -61,7 +61,8 @@ const toTime = (s) => new Date(s).getTime();
 
 // ---------- 컨텍스트 ----------
 export function makeCtx(schema, c) {
-  return { schema, c, offenses: (c.offenses || []).map((id) => schema.offenses[id]).filter(Boolean) };
+  // 등록되지 않은 죄명(정황으로 찾은 죄명)은 사건 안의 customOffenses 에 저장된다
+  return { schema, c, offenses: (c.offenses || []).map((id) => schema.offenses[id] || c.customOffenses?.[id]).filter(Boolean) };
 }
 
 // ---------- 조건식 ----------

@@ -194,3 +194,12 @@ details.group > .body { padding: 0 14px 10px; }
 /* 초안 빈칸 */
 .draft .blank { background: rgba(255,181,71,.18); color: #ffd28a; border-bottom: 1px dashed var(--warn); border-radius: 4px; padding: 0 2px; cursor: pointer; }
 .draft .blank.check { background: rgba(255,93,93,.18); color: #ffb3b3; border-bottom-color: var(--block); }
+
+/* AI */
+mark.ai-new { background: rgba(255,181,71,.35); color: inherit; border-radius: 3px; padding: 0 2px; }
+.ai-review { margin-top: 8px; }
+.el-list { margin: 6px 0 0 4px; padding: 0; list-style: none; font-size: 14px; }
+.el-list li { margin: 3px 0; }
+.el-list li.met { color: var(--ok); }
+.el-list li.unmet { color: var(--warn); }
+.rule.ok { border-color: rgba(60,207,142,.5); }
