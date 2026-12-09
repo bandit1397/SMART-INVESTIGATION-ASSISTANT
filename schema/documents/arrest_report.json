@@ -374,87 +374,127 @@
     ],
     "circumstances_template": [
       {
-        "text": "{report.received_at:신고 접수 일시}경 '{report.content:신고 내용}'{|이라는} 112 신고를 접수하고 출동하여",
-        "cases": [
+        "heading": "신고 접수 및 출동",
+        "segs": [
           {
-            "slot": "report.channel",
-            "re": "현장",
-            "text": "{report.received_at:인지 일시}경 순찰 중 '{report.content:인지 내용}'{|이라는} 사실을 현장에서 직접 인지하고"
+            "text": "{report.received_at:신고 접수 일시}경 '{report.content:신고 내용}'{|이라는} 112 신고를 접수하고 출동하여",
+            "cases": [
+              {
+                "slot": "report.channel",
+                "re": "현장",
+                "text": "{report.received_at:인지 일시}경 순찰 중 '{report.content:인지 내용}'{|이라는} 사실을 현장에서 직접 인지하고"
+              },
+              {
+                "slot": "report.channel",
+                "re": "사인",
+                "text": "{report.received_at:신고 접수 일시}경 '{report.content:신고 내용}'{|이라는} 신고(사인이 범인을 붙잡아 인도하겠다는 내용)를 접수하고 출동하여"
+              }
+            ]
           },
           {
-            "slot": "report.channel",
-            "re": "사인",
-            "text": "{report.received_at:신고 접수 일시}경 '{report.content:신고 내용}'{|이라는} 신고(사인이 범인을 붙잡아 인도하겠다는 내용)를 접수하고 출동하여"
+            "text": "{report.arrived_at:현장 도착 시각}경 현장에 도착하였다."
           }
         ]
       },
       {
-        "text": "{report.arrived_at:현장 도착 시각}경 현장에 도착하였다."
-      },
-      {
-        "text": "도착 당시 {scene.on_arrival!sent}",
-        "empty": "도착 당시 현장 상황은 {scene.on_arrival:도착 당시 현장 상황}{|이었다}."
-      },
-      {
-        "text": "경찰관은 현장에서 다음 사항을 직접 확인하였다. {scene.observations!sent}"
-      },
-      {
-        "text": "피해자는 '{statements.victim:피해자 진술 요지}'{|이라고} 진술하였다.",
-        "cases": [
+        "heading": "현장 상황",
+        "segs": [
           {
-            "slot": "statements.victim",
-            "re": "^([^:'’]{2,15}):\\s*(.+)$",
-            "text": "피해자 $1{|은} '$2'{|이라고} 진술하였다."
+            "text": "도착 당시 {scene.on_arrival!sent}",
+            "empty": "도착 당시 현장 상황은 {scene.on_arrival:도착 당시 현장 상황}{|이었다}."
+          },
+          {
+            "text": "경찰관은 현장에서 다음 사항을 직접 확인하였다. {scene.observations!sent}"
           }
         ]
       },
       {
-        "text": "목격자는 '{statements.witness:목격자 진술 요지}'{|이라고} 진술하였다.",
-        "cases": [
+        "heading": "피해자 진술",
+        "segs": [
           {
-            "slot": "statements.witness",
-            "re": "^([^:'’]{2,15}):\\s*(.+)$",
-            "text": "목격자 $1{|은} '$2'{|이라고} 진술하였다."
+            "text": "피해자는 '{statements.victim:피해자 진술 요지}'{|이라고} 진술하였다.",
+            "cases": [
+              {
+                "slot": "statements.victim",
+                "re": "^([^:'’]{2,15}):\\s*(.+)$",
+                "text": "피해자 $1{|은} '$2'{|이라고} 진술하였다."
+              }
+            ]
           }
         ]
       },
       {
-        "text": "피의자는 '{statements.suspect:피의자 진술 요지}'{|이라고} 진술하였다."
-      },
-      {
-        "text": "피의자를 범인으로 특정한 근거는 다음과 같다. {arrest.identification_basis!sent}",
-        "empty": "피의자를 범인으로 특정한 근거는 {arrest.identification_basis:범인 특정 근거 — 직접 목격·지목·인상착의 등}{|이다}."
-      },
-      {
-        "text": "{arrest.flagrant_basis:현행범 판단 근거 — 구체적 사실!sent} 따라서 피의자는 {arrest.flagrant_type:현행범 유형}에 해당한다."
-      },
-      {
-        "text": "이에 {arrest.arrested_at:체포 시각}경 {arrest.place:체포 장소}에서 피의자를 현행범인으로 체포하였다.",
-        "cases": [
+        "heading": "피의자 진술",
+        "segs": [
           {
-            "slot": "arrest.arrester",
-            "re": "사인",
-            "text": "{arrest.arrested_at:체포 시각}경 {arrest.place:체포 장소}에서 {arrest.handover_from:체포한 일반인}{|이} 피의자를 현행범인으로 체포하였고, {arrest.handover_at:인도받은 시각}경 경찰관이 피의자를 인도받았다."
+            "text": "피의자는 '{statements.suspect:피의자 진술 요지}'{|이라고} 진술하였다."
           }
         ]
       },
       {
-        "text": "체포 당시 피의자는 저항하였다({arrest.resistance}).",
-        "cases": [
+        "heading": "목격자 진술",
+        "segs": [
           {
-            "slot": "arrest.resistance",
-            "re": "(저항\\s*(?:없|안|하지\\s*않)|순순히|없음)",
-            "text": "체포 당시 피의자는 저항하지 않았다."
+            "text": "목격자는 '{statements.witness:목격자 진술 요지}'{|이라고} 진술하였다.",
+            "cases": [
+              {
+                "slot": "statements.witness",
+                "re": "^([^:'’]{2,15}):\\s*(.+)$",
+                "text": "목격자 $1{|은} '$2'{|이라고} 진술하였다."
+              }
+            ]
           }
-        ],
-        "empty": "체포 당시 피의자는 {arrest.resistance:저항하였다 / 저항하지 않았다}."
+        ]
       },
       {
-        "text": "{rights.notified_at:고지 시각}경 {rights.notified_place:고지 장소}에서 {rights.notified_by:고지한 경찰관}{|이} 피의자에게 {rights.items:고지 내용}{|을} 고지하였다.",
-        "empty": "{rights.notified_at:권리 고지 일시·장소·고지자·내용 — 고지한 사실을 확인하고 적으세요}"
+        "heading": "범인 특정 및 현행범인 판단",
+        "segs": [
+          {
+            "text": "피의자를 범인으로 특정한 근거는 다음과 같다. {arrest.identification_basis!sent}",
+            "empty": "피의자를 범인으로 특정한 근거는 {arrest.identification_basis:범인 특정 근거 — 직접 목격·지목·인상착의 등}{|이다}."
+          },
+          {
+            "text": "{arrest.flagrant_basis:현행범 판단 근거 — 구체적 사실!sent} 따라서 피의자는 {arrest.flagrant_type:현행범 유형}에 해당한다."
+          }
+        ]
       },
       {
-        "text": "이에 대하여 피의자는 {rights.response!sent}"
+        "heading": "체포",
+        "segs": [
+          {
+            "text": "이에 {arrest.arrested_at:체포 시각}경 {arrest.place:체포 장소}에서 피의자를 현행범인으로 체포하였다.",
+            "cases": [
+              {
+                "slot": "arrest.arrester",
+                "re": "사인",
+                "text": "{arrest.arrested_at:체포 시각}경 {arrest.place:체포 장소}에서 {arrest.handover_from:체포한 일반인}{|이} 피의자를 현행범인으로 체포하였고, {arrest.handover_at:인도받은 시각}경 경찰관이 피의자를 인도받았다."
+              }
+            ]
+          },
+          {
+            "text": "체포 당시 피의자는 저항하였다({arrest.resistance}).",
+            "cases": [
+              {
+                "slot": "arrest.resistance",
+                "re": "(저항\\s*(?:없|안|하지\\s*않)|순순히|없음)",
+                "text": "체포 당시 피의자는 저항하지 않았다."
+              }
+            ],
+            "empty": "체포 당시 피의자는 {arrest.resistance:저항하였다 / 저항하지 않았다}."
+          }
+        ]
+      },
+      {
+        "heading": "권리 고지",
+        "segs": [
+          {
+            "text": "{rights.notified_at:고지 시각}경 {rights.notified_place:고지 장소}에서 {rights.notified_by:고지한 경찰관}{|이} 피의자에게 {rights.items:고지 내용}{|을} 고지하였다.",
+            "empty": "{rights.notified_at:권리 고지 일시·장소·고지자·내용 — 고지한 사실을 확인하고 적으세요}"
+          },
+          {
+            "text": "이에 대하여 피의자는 {rights.response!sent}"
+          }
+        ]
       }
     ],
     "necessity": {
@@ -465,6 +505,7 @@
         "arrest.other_necessity_facts"
       ]
     },
-    "missing_render": "[미확인: {label}]"
+    "missing_render": "[미확인: {label}]",
+    "$comment_circumstances": "문단(heading)별로 나눈다. 내용이 없는 문단은 빠지고 가.나.다. 번호는 다시 매긴다."
   }
 }

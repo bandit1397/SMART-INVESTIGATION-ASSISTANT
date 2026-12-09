@@ -113,10 +113,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             if self.path == "/api/ai/polish":
                 res = sis_llm.polish(str(req.get("section", "")), str(req.get("draft", "")), [str(x) for x in req.get("facts", [])],
-                                     [str(x) for x in req.get("transcripts", [])], [str(x) for x in req.get("offenses", [])])
+                                     [str(x) for x in req.get("transcripts", [])], [str(x) for x in req.get("offenses", [])], str(req.get("ref_date", "")))
             elif self.path == "/api/ai/facts":
                 res = sis_llm.draft_facts(str(req.get("narrative", "")), [x for x in req.get("offenses", []) if isinstance(x, dict)][:6],
-                                          [str(x) for x in req.get("facts", [])])
+                                          [str(x) for x in req.get("facts", [])], str(req.get("ref_date", "")))
             elif self.path == "/api/ai/offense":
                 res = sis_llm.suggest_offense(str(req.get("narrative", "")), req.get("known", []), req.get("slots", []), [str(x) for x in req.get("hints", [])][:8])
             else:

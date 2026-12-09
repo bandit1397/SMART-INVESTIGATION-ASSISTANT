@@ -110,7 +110,16 @@ _BOILER = set("""피의자 피해자 목격자 경찰관 현장 도착 출동 �
 
 
 def _nums(s: str) -> set[str]:
+    s = re.sub(r"(?<=\d),(?=\d{3})", "", s)
+    s = re.sub(r"(\d+)\s*만\s*(\d+)\s*천", lambda m: str(int(m.group(1)) * 10000 + int(m.group(2)) * 1000), s)
+    s = re.sub(r"(\d+)\s*천", lambda m: str(int(m.group(1)) * 1000), s)
+    s = re.sub(r"(\d+)\s*만", lambda m: str(int(m.group(1)) * 10000), s)
     out = {str(int(x)) for x in re.findall(r"\d+", s)}
+    # '오후 2시' → 14:00, '밤 10시' → 22:00
+    for m in re.finditer(r"(오후|저녁|밤)\s*(\d{1,2})\s*시", s):
+        out.add(str(int(m.group(2)) % 12 + 12))
+    if re.search(r"\d\s*시", s):
+        out.add("0")
     for k, v in _KNUM.items():
         if re.search(rf"(?<![가-힣]){k}\s*(?:대|번|회|차례|명|개|군데)", s):
             out.add(str(v))
@@ -177,17 +186,20 @@ POLISH_SYSTEM = """당신은 한국 경찰 수사서류(범죄사실, 현행범�
 6. 날짜·시각은 초안의 형식(예: 2026. 12. 9. 11:03경)을 그대로 씁니다.
 7. 초안에 있는 사실(이름, 나이, 직업, 부위, 도구, 횟수 등)은 빼지 않습니다. 빼야 한다고 판단하면 questions 에 이유를 씁니다.
 8. 누구의 것인지 애매한 정보(예: 직업이 피의자 것인지 피해자 것인지)는 문장에 넣지 말고 questions 에 묻습니다.
+10. 초안이 '가. 현장 상황', '나. 피해자 진술' 처럼 문단으로 나뉘어 있으면 문단 제목과 나눔을 그대로 두고 문단 안의 문장만 다듬습니다. 다른 문단의 내용을 옮겨 섞지 않습니다.
+9. 문장이 자연스럽게 이어지도록 어순·연결어·표현을 자유롭게 다듬어도 됩니다. 사실을 더하거나 빼는 것만 안 됩니다.
 출력(JSON): {"text": "다듬은 문장", "questions": ["경찰관에게 확인할 질문", ...], "changes": ["바꾼 점 요약", ...]}"""
 
 
-def polish(section: str, draft: str, facts: list[str], transcripts: list[str], offenses: list[str]) -> dict:
-    sources = [draft, *facts, *transcripts]
+def polish(section: str, draft: str, facts: list[str], transcripts: list[str], offenses: list[str], ref_date: str = "") -> dict:
+    ref_line, ref_src = ref_dates(ref_date)
+    sources = [draft, *facts, *transcripts, *ref_src]
     if _cfg()["provider"] == "mock":
         res = _mock_polish(draft, facts)
     else:
-        user = (f"[서류 부분] {section}\n[죄명] {', '.join(offenses) or '미정'}\n\n[초안]\n{draft}\n\n[입력된 사실]\n" + "\n".join(f"- {f}" for f in facts)
+        user = (f"{ref_line}\n[서류 부분] {section}\n[죄명] {', '.join(offenses) or '미정'}\n\n[초안]\n{draft}\n\n[입력된 사실]\n" + "\n".join(f"- {f}" for f in facts)
                 + ("\n\n[경찰관이 말한 원문]\n" + "\n".join(f"- {t}" for t in transcripts[-5:]) if transcripts else ""))
-        res = chat_json(POLISH_SYSTEM, user)
+        res = chat_json(POLISH_SYSTEM + "\n" + WRITING_RULES, user)
     text = str(res.get("text", "")).strip()
     return {"text": text, "questions": [str(q) for q in res.get("questions", [])][:8], "changes": [str(q) for q in res.get("changes", [])][:8],
             "warnings": check_grounding(text, sources) if text else [], "model": _cfg()["model"]}
@@ -265,7 +277,7 @@ FACTS_SYSTEM = """당신은 한국 경찰의 범죄사실 작성 보조자입니
 4. 죄명이 둘 이상이면 '가. 죄명', '나. 죄명' 순서로 나누고, 앞에 쓴 사실은 '위와 같이', '위 가.항과 같이 습득한 카드를' 처럼 이어받습니다.
 5. 각 죄명은 구성요건이 모두 드러나게 육하원칙 한 문단으로 쓰고, 구성요건에 맞는 법률 문체로 끝맺습니다.
    예: 점유이탈물횡령 → '…피해자에게 돌려주거나 경찰관서에 신고하는 등 필요한 절차를 밟지 아니하고 가져가 이를 횡령하였다.'
-       사기 → '…마치 정당한 카드 사용 권한이 있는 것처럼 행세하여 이에 속은 피해자로부터 ( 물품 )을 교부받았다.'
+       사기 → '…마치 정당한 카드 사용 권한이 있는 것처럼 행세하여 이에 속은 ( 가맹점 ) 업주(종업원)로부터 ( 물품 )을 교부받았다.'
        절도 → '…피해자 소유의 ( 물건 )을 가지고 가 이를 절취하였다.'
 6. 날짜·시각은 '2026. 12. 9. 11:03경' 형식, 숫자는 '2회', '20세', '5,000원' 형식입니다.
 7. 정황에 일부만 있는 정보는 아는 부분을 쓰고 모르는 부분만 빈칸으로 합니다. 같은 내용을 두 번 쓰지 않습니다.
@@ -275,11 +287,42 @@ FACTS_SYSTEM = """당신은 한국 경찰의 범죄사실 작성 보조자입니
 10. '피의자 검거 여부'가 불상(미검거)이면 인적사항 문장은 '피의자는 성명 불상의 사람이다.'로 쓰고, 인상착의가 있으면 '(인상착의: …)'로 덧붙입니다.
 11. 피해자가 여럿이면(예: 카드 주인과 가게 주인) 구성요건마다 맞는 피해자를 씁니다. 모르면 빈칸입니다.
 출력(JSON): {"intro": "피의자 인적사항 문장", "items": [{"label": "가", "offense": "죄명", "law": "법률 조문", "text": "범죄사실 문단",
- "missing": ["빈칸으로 남긴 구성요건"]}], "questions": ["경찰관에게 확인할 질문"]}"""
+ "missing": ["빈칸으로 남긴 구성요건"]}], "notes": ["범죄사실에 넣지 않은 정황 사실"], "questions": ["경찰관에게 확인할 질문"]}"""
+WRITING_RULES = '''
+[문장 작성 원칙 — 진술을 그대로 옮기지 않습니다]
+A. 정황·진술은 사실을 뽑아내는 재료입니다. 말투·순서·감탄·추측 표현('~했어', '~인 것 같은데', '그런데', '가지고')을 옮기지 말고,
+   뽑아낸 사실을 범죄사실 문체로 다시 짜서 문맥이 자연스럽게 이어지게 씁니다. 사실을 더하거나 빼지 않는 한 어순·연결어·표현은 자유롭게 다듬어도 됩니다.
+B. 상대 날짜('오늘', '어제', '그제', '지난주 월요일')는 [기준일]로 계산해 '2026. 12. 8. 14:00경' 처럼 씁니다. '이 시간', '아까'처럼 기준 시각을 알 수 없으면 날짜만 쓰고 시각은 빈칸입니다.
+C. 진술자가 '모른다'고 한 사실은 빈칸 안에 불상이라고 적습니다. 예: '( 일시 불상 )경 ( 장소 불상 )에서', '( 상호·위치 불상 ) 편의점에서'.
+   일부라도 아는 사실은 반드시 씁니다: '식당 앞'만 알면 '( 상호·위치 불상 ) 식당 앞에서' (O), '( 장소 불상 )에서' (X).
+D. 피해자가 범행을 알게 된 경위(예: 카드 사용 문자를 받고 알았다), 진술자의 심정 등 구성요건이 아닌 사실은 범죄사실 문장에 넣지 않고 notes 에 적습니다.
+E. 진술에 나온 말보다 구체적으로 바꾸지 않습니다. 말하지 않은 수량('1장', '1대')도 붙이지 않습니다. '카드'를 '신용카드'·'직불카드'로 바꾸지 말고 '피해자 명의의 카드'로 씁니다. 법률상 종류가 필요하면 '( 신용·직불카드 여부 )' 빈칸입니다.
+F. 금액은 '2,000원', 횟수는 '2회'로 씁니다. '2천원'은 '2,000원', '50만원'은 '500,000원'입니다. 금액의 뜻은 유지합니다: 산 값이면 '구입가 500,000원 상당', 시가를 말했으면 '시가 …원 상당'.
+G. 카드 부정사용 사기에서 속은 사람은 가맹점 업주·종업원입니다. '피해자로부터'가 아니라 '( 편의점 ) 업주(종업원)를 속여 … 교부받았다'처럼 씁니다.
+예) 정황: 피해자가 "어제 어디서 잃어버렸는지 모르는데 카드를 분실했어. 누가 주워서 편의점에서 어제 오후 2시경에 2천원 물건을 샀어. 편의점은 어딘지 몰라. 카드 사용 문자가 와서 알았어"라고 진술 (기준일 2026. 12. 9.)
+   가. 피의자는 ( 일시 불상 )경 ( 장소 불상 )에서 피해자가 분실한 피해자 명의의 카드를 습득하였으면 피해자에게 돌려주거나 경찰관서에 신고하는 등 필요한 절차를 밟지 아니하고 가져가 이를 횡령하였다.
+   나. 피의자는 2026. 12. 8. 14:00경 ( 상호·위치 불상 ) 편의점에서 위 가.항과 같이 습득한 카드를 이용하여 ( 물품 ) 대금 2,000원을 결제하여 분실된 ( 신용·직불카드 여부 )를 사용하였다.
+   notes: 피해자는 카드 사용 문자를 받고 분실 사실을 알게 되었다고 진술함
+'''
 
 
-def draft_facts(narrative: str, offenses: list[dict], facts: list[str]) -> dict:
-    sources = [narrative, *facts]
+
+def ref_dates(ref: str) -> tuple[str, list[str]]:
+    """기준일(YYYY-MM-DD…) → 프롬프트 문구와, 근거 검사용 날짜 문자열(오늘·어제·그제)"""
+    import datetime as _dt
+    try:
+        d = _dt.date.fromisoformat(str(ref)[:10])
+    except ValueError:
+        d = _dt.date.today()
+    days = [d - _dt.timedelta(days=i) for i in range(3)]
+    fmt = lambda x: f"{x.year}. {x.month}. {x.day}."  # noqa: E731
+    line = f"[기준일] 오늘 {fmt(days[0])} / 어제 {fmt(days[1])} / 그제 {fmt(days[2])}"
+    return line, [line]
+
+
+def draft_facts(narrative: str, offenses: list[dict], facts: list[str], ref_date: str = "") -> dict:
+    ref_line, ref_src = ref_dates(ref_date)
+    sources = [narrative, *facts, *ref_src]
     if _cfg()["provider"] == "mock":
         res = {"intro": "피의자는 ( 피의자 성명·생년월일·주거 )이다.",
                "items": [{"label": "가나다라마바"[i], "offense": o.get("name", ""), "law": f"{o.get('law', '')} {o.get('article', '')}",
@@ -287,9 +330,9 @@ def draft_facts(narrative: str, offenses: list[dict], facts: list[str]) -> dict:
                          for i, o in enumerate(offenses)],
                "questions": ["(시험 모드) 실제 AI 가 아닌 시험용 응답입니다."]}
     else:
-        user = ("[정황]\n" + narrative + "\n\n[죄명]\n" + "\n".join(f"- {o.get('name')} ({o.get('law', '')} {o.get('article', '')})" for o in offenses)
+        user = (ref_line + "\n\n[정황]\n" + narrative + "\n\n[죄명]\n" + "\n".join(f"- {o.get('name')} ({o.get('law', '')} {o.get('article', '')})" for o in offenses)
                 + ("\n\n[이미 입력된 사실]\n" + "\n".join(f"- {f}" for f in facts) if facts else ""))
-        res = chat_json(FACTS_SYSTEM + "\n\n" + LEGAL_GUIDE, user, timeout=90)
+        res = chat_json(FACTS_SYSTEM + "\n" + WRITING_RULES + "\n" + LEGAL_GUIDE, user, timeout=90)
     items = []
     for it in res.get("items", [])[:6]:
         text = _fix_blanks(str(it.get("text", "")).strip(), it.get("missing", []))
@@ -299,7 +342,8 @@ def draft_facts(narrative: str, offenses: list[dict], facts: list[str]) -> dict:
                       "text": text, "missing": [str(m) for m in it.get("missing", [])][:10],
                       "warnings": [w for w in check_grounding(text, sources, _legal_words()) if w["kind"] in ("number", "word")]})
     intro = _fix_blanks(str(res.get("intro", "")).strip(), ["피의자 성명·생년월일·주거"])
-    return {"intro": intro, "items": items, "questions": [str(q) for q in res.get("questions", [])][:8], "model": _cfg()["model"]}
+    return {"intro": intro, "items": items, "notes": [str(q) for q in res.get("notes", [])][:6],
+            "questions": [str(q) for q in res.get("questions", [])][:8], "model": _cfg()["model"]}
 
 
 _BLANK_WORDS = re.compile(r"일시|시각|장소|성명|생년월일|주거|금액|물품|물건|가맹점|상호|횟수|방법|경위|불상|확인|내용|품명|수량")
@@ -327,5 +371,5 @@ def _legal_words() -> set:
     """지시문·죄명표에 나오는 법률 문체 낱말 (구성요건 표현은 '지어낸 사실'로 보지 않는다)"""
     global _LEGAL_WORDS
     if _LEGAL_WORDS is None:
-        _LEGAL_WORDS = set(_words(FACTS_SYSTEM + LEGAL_GUIDE)) | {"항과", "같이", "가항", "나항", "가져가", "가지고", "아니하고", "교부", "교부받았", "행세", "속은", "속여", "기망", "로부터", "으로부터", "위와", "항과"}
+        _LEGAL_WORDS = set(_words(FACTS_SYSTEM + WRITING_RULES + LEGAL_GUIDE)) | {"불상", "명의", "가맹점", "업주", "종업원", "대금", "결제", "결제하여", "이용하여", "분실된", "습득하였으면", "항과", "같이", "가항", "나항", "가져가", "가지고", "아니하고", "교부", "교부받았", "행세", "속은", "속여", "기망", "로부터", "으로부터", "위와", "항과"}
     return _LEGAL_WORDS

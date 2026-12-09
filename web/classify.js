@@ -32,7 +32,7 @@ const ROLE_SOURCE = (r) => {
   return 'statement:witness';
 };
 const ROLE_SLOT = { 'statement:victim': 'statements.victim', 'statement:witness': 'statements.witness', 'statement:suspect': 'statements.suspect' };
-const STATEMENT_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은|께서|분이|분은)?\\s+(.+?(?:다|라|요|어|야|지))\\s*(?:라고|고)\\s*(?:진술|말|했|하더|그러|함|얘기|주장)`, 'g');
+const STATEMENT_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은|께서|분이|분은)?\\s+["“']?(.+?(?:다|라|요|어|야|지))["”']?\\s*(?:라고|고)\\s*(?:진술|말|했|하더|그러|함|얘기|주장)`, 'g');
 const POST_STMT_RE = new RegExp(`(.+?(?:다|라))고\\s*(${ROLE})(?:가|는|도|이|은|께서)?\\s*(?:진술|말|얘기|그러|주장)`, 'g');
 const HEARSAY_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은)?\\s+(.+?)(았|었|였|했)대`, 'g');
 

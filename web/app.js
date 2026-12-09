@@ -1143,7 +1143,7 @@ function draftSection(d, sec, plainSec) {
       e.target.disabled = true; e.target.textContent = '✨ 다듬는 중…';
       try {
         const res = await postJSON('/api/ai/polish', { section: `${DOC_NAMES[d]} · ${sec.title}`, draft: raw, facts: factsForAI(c),
-          transcripts: (c.transcripts || []).map((t) => t.text), offenses: makeOffenseNames(c) });
+          transcripts: (c.transcripts || []).map((t) => t.text), offenses: makeOffenseNames(c), ref_date: localDate(new Date(c.createdAt || Date.now())) });
         if (!res.text) throw new Error('빈 응답');
         polishReview = { key, raw, res };
       } catch (err) { toast(`AI 다듬기 실패: ${err.message}`); }
@@ -1325,7 +1325,7 @@ let factsDraft = null; // { intro, items:[{label, offense, law, text, missing, w
 async function makeFactsDraft(narrative, chosen) {
   const offenses = chosen.map((cd) => ({ name: cd.name, law: cd.law, article: cd.article }));
   if (ai.ok) {
-    const r = await postJSON('/api/ai/facts', { narrative, offenses, facts: [] });
+    const r = await postJSON('/api/ai/facts', { narrative, offenses, facts: [], ref_date: localDate(new Date()) });
     if (r.items?.length) return r;
   }
   return ruleFactsDraft(narrative, chosen);
@@ -1480,9 +1480,9 @@ function narrativeFactsCard(c) {
     try {
       const offenses = makeOffenseList(c).map((o) => ({ name: o.name, law: o.law?.name || '', article: o.law?.article || '' }));
       const facts = factsForAI(c);
-      const r = await postJSON('/api/ai/facts', { narrative: c.narrative || '', offenses, facts });
+      const r = await postJSON('/api/ai/facts', { narrative: c.narrative || '', offenses, facts, ref_date: localDate(new Date(c.createdAt || Date.now())) });
       if (!r.items?.length) throw new Error('빈 응답');
-      c.narrativeFacts = { text: factsDraftText(r), model: r.model, basis: narrativeBasis(c), at: Date.now(), warnings: r.items.flatMap((it) => it.warnings || []).map((w) => w.text), questions: r.questions || [] };
+      c.narrativeFacts = { text: factsDraftText(r), model: r.model, basis: narrativeBasis(c), at: Date.now(), warnings: r.items.flatMap((it) => it.warnings || []).map((w) => w.text), questions: r.questions || [], notes: r.notes || [] };
       touch();
     } catch (err) { toast(`작성 실패: ${err.message}`); }
     narrBusy = false;
@@ -1500,8 +1500,11 @@ function narrativeFactsCard(c) {
   appendAll(card, h('div', { class: 'muted', style: 'margin:4px 0' }, `${nf.model ? `✨ ${nf.model}` : '규칙'} · 정황과 입력 사항만 사용 · ( )는 채워야 할 구성요건`),
     highlightBlanks(nf.text, nf.warnings || []),
     nf.warnings?.length ? h('div', { class: 'rule block', style: 'margin-top:6px' }, `입력에 없던 표현 ${nf.warnings.length}건(노란 표시) — 확인하세요`) : null,
+    nf.notes?.length ? h('div', { class: 'muted', style: 'margin-top:6px' }, h('div', { style: 'font-weight:700' }, '범죄사실에 넣지 않은 정황 (수사보고에 활용)'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, nf.notes.map((q) => h('li', {}, q)))) : null,
     nf.questions?.length ? h('div', { class: 'muted', style: 'margin-top:6px' }, h('div', { style: 'font-weight:700' }, '확인할 점'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, nf.questions.map((q) => h('li', {}, q)))) : null);
   return card;
 }
 
 function appendAll(el, ...xs) { el.append(...xs.filter((x) => x != null && x !== false)); }
+
+function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }

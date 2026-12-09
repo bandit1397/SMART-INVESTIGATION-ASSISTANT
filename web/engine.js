@@ -408,6 +408,13 @@ function requiredSlotSet(results) {
 
 const tidy = (s) => s.replace(/[ \t]{2,}/g, ' ').replace(/ ([,.])/g, '$1').replace(/\.\./g, '.').trim();
 const joinSegs = (segs, schema, c, req, showSources) => tidy(segs.map((t) => segment(t, schema, c, req, showSources)).filter(Boolean).join(' '));
+const HANGUL_NO = '가나다라마바사아자차카타파하';
+/** 문단 나누기: [{heading, segs}] → '가. 제목 / 본문' 문단들. 빈 문단은 빼고 번호를 다시 매긴다 */
+function joinGroups(groups, schema, c, req, showSources) {
+  if (!groups.length || !groups[0].segs) return joinSegs(groups, schema, c, req, showSources);
+  const paras = groups.map((g) => ({ heading: g.heading, text: joinSegs(g.segs, schema, c, req, showSources) })).filter((g) => g.text.trim());
+  return paras.map((g, i) => `${HANGUL_NO[i]}. ${g.heading}\n${g.text}`).join('\n\n');
+}
 
 /** '입술이 찢어졌다의 상해' → '입술이 찢어지는 상해' (말한 그대로의 상처 표현을 '…의 상해' 앞에 맞춘다) */
 const INJ_VERB = [[/졌다$/, '지는'], [/쳤다$/, '치는'], [/났다$/, '나는'], [/들었다$/, '드는'], [/부었다$/, '붓는'], [/었다$/, '은'], [/았다$/, '은'], [/였다$/, '인']];
@@ -445,7 +452,7 @@ export function render(schema, c, { showSources = false } = {}) {
       const req = requiredSlotSet(results);
       sections.push({ id: 'offense', title: '죄명', text: ctx.offenses.map((o) => `${o.name} (${o.law.name} ${o.law.article})`).join(', ') || blankMark('offense.ids', '죄명') });
       sections.push({ id: 'facts', title: '① 범죄사실', text: cf.body });
-      sections.push({ id: 'circumstances', title: '② 체포의 경위', text: joinSegs(doc.output.circumstances_template, schema, c, req, showSources) });
+      sections.push({ id: 'circumstances', title: '② 체포의 경위', text: joinGroups(doc.output.circumstances_template, schema, c, req, showSources) });
       const nec = doc.output.necessity;
       const facts = nec.list_slots.flatMap((id) => rawEntries(c.slots[id]).map((e) => {
         const tag = showSources ? ` 〔${SOURCE_LABELS[e.source] || e.source}〕` : '';
