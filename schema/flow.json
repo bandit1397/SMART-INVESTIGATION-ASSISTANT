@@ -6,6 +6,7 @@
       "id": "report",
       "label": "1. 신고·출동",
       "slots": [
+        "case.suspect_status",
         "report.received_at",
         "report.channel",
         "report.content",
@@ -40,6 +41,8 @@
       "label": "4. 범죄사실(육하원칙)",
       "slots": [
         "suspect.name",
+        "suspect.flight",
+        "suspect.description",
         "offense.occurred_at",
         "offense.place",
         "victim.name",
@@ -105,6 +108,14 @@
         "post.notified_person",
         "post.notified_at",
         "post.transfer"
+      ]
+    },
+    {
+      "id": "investigation",
+      "label": "9. 수사 단서·계획",
+      "slots": [
+        "investigation.leads",
+        "investigation.plan"
       ]
     }
   ]

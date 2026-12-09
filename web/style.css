@@ -203,3 +203,6 @@ mark.ai-new { background: rgba(255,181,71,.35); color: inherit; border-radius: 3
 .el-list li.met { color: var(--ok); }
 .el-list li.unmet { color: var(--warn); }
 .rule.ok { border-color: rgba(60,207,142,.5); }
+
+/* 사건 정황 */
+.narr-preview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }

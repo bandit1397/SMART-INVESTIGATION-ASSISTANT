@@ -15,9 +15,19 @@
           "slots": [
             "suspect.name"
           ],
-          "required": true,
+          "required": {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          },
           "priority": 1,
-          "question": "피의자의 성명은 무엇입니까? (신원 미확인 시 인상착의)"
+          "question": "피의자의 성명은 무엇입니까? (신원 미확인 시 인상착의)",
+          "note": "피의자 불상(미검거)이면 성명불상자로 적는다"
         },
         {
           "id": "when",
@@ -98,6 +108,11 @@
       {
         "text": "피의자 {suspect.name:피의자 성명}{|은} {suspect.birth:생년월일}생으로 {suspect.occupation:직업}{|이다}.",
         "cases": [
+          {
+            "slot": "case.suspect_status",
+            "re": "불상",
+            "text": "피의자는 성명 불상의 사람이다."
+          },
           {
             "empty": [
               "suspect.birth",

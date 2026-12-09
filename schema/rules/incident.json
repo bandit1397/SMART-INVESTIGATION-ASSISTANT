@@ -1,0 +1,77 @@
+{
+  "id": "incident",
+  "name": "사건발생보고(미검거) 규칙",
+  "version": "0.1.0",
+  "rules": [
+    {
+      "id": "I01_NO_SUSPECT_LEAD",
+      "severity": "warn",
+      "label": "피의자 단서 없음",
+      "when": {
+        "all": [
+          {
+            "in": [
+              "case.suspect_status",
+              [
+                "불상(미검거)"
+              ]
+            ]
+          },
+          {
+            "empty": "suspect.description"
+          },
+          {
+            "empty": "suspect.flight"
+          },
+          {
+            "empty": "investigation.leads"
+          }
+        ]
+      },
+      "message": "피의자가 불상인데 인상착의·도주 방향·수사 단서가 하나도 없습니다. 확인된 것이 있으면 적으세요.",
+      "ask": {
+        "title": "피의자 단서",
+        "question": "피의자 인상착의, 도주 방향, CCTV·목격자 같은 단서 중 확인된 것이 있습니까?",
+        "slots": [
+          "suspect.description",
+          "suspect.flight",
+          "investigation.leads"
+        ]
+      }
+    },
+    {
+      "id": "I02_ARRESTED_WRONG_DOC",
+      "severity": "info",
+      "label": "검거된 사건",
+      "when": {
+        "eq": [
+          "case.suspect_status",
+          "검거(체포)"
+        ]
+      },
+      "message": "피의자를 검거했다면 현행범인체포서·출동 수사보고를 함께 작성하세요."
+    },
+    {
+      "id": "I03_PLAN",
+      "severity": "info",
+      "label": "향후 수사 계획",
+      "when": {
+        "all": [
+          {
+            "in": [
+              "case.suspect_status",
+              [
+                "특정되었으나 미검거",
+                "불상(미검거)"
+              ]
+            ]
+          },
+          {
+            "empty": "investigation.plan"
+          }
+        ]
+      },
+      "message": "CCTV 확보, 카드 사용처 조회 등 향후 수사 계획을 적으면 인계가 쉬워집니다."
+    }
+  ]
+}

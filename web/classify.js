@@ -33,6 +33,7 @@ const ROLE_SOURCE = (r) => {
 };
 const ROLE_SLOT = { 'statement:victim': 'statements.victim', 'statement:witness': 'statements.witness', 'statement:suspect': 'statements.suspect' };
 const STATEMENT_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은|께서|분이|분은)?\\s+(.+?(?:다|라|요|어|야|지))\\s*(?:라고|고)\\s*(?:진술|말|했|하더|그러|함|얘기|주장)`, 'g');
+const POST_STMT_RE = new RegExp(`(.+?(?:다|라))고\\s*(${ROLE})(?:가|는|도|이|은|께서)?\\s*(?:진술|말|얘기|그러|주장)`, 'g');
 const HEARSAY_RE = new RegExp(`(${ROLE})(?:가|는|도|이|은)?\\s+(.+?)(았|었|였|했)대`, 'g');
 
 const ACT = /때리|때렸|때려|폭행했|폭행하|밀쳤|밀쳐|밀어|걷어차|걷어찼|발로 찼|멱살|던지|던졌|부수|부쉈|깨뜨|깼|욕하|욕을|욕설|소리 ?지르|소리를 지르|주정|행패|난동|침입|들어가|들어왔|훔치|훔쳐|훔쳤|가져갔|가지고 나갔|들고 나갔|속여|속였|죽여 버|죽인다|협박/;
@@ -99,19 +100,38 @@ export function guessOffenses(text) {
 }
 
 /** 범행 방법 칸: 피해자 인적사항·장소 앞부분과 끝의 죄명 동사를 덜어낸다 ('…20살에게 주먹으로 얼굴을 2회 때려 폭행하였다' → '주먹으로 얼굴을 2회 때려') */
+const ACT_STEM = /(때리|때려|때렸|걷어차|걷어찼|발로\s*차|밀치|밀쳐|밀쳤|던지|던져|던졌|부수|부숴|부쉈|훔치|훔쳐|훔쳤|깨뜨리|깨뜨려|깨뜨렸|찌르|찔러|찔렀|할퀴|물어|잡아당기|잡아당겨)/;
+const ACT_CONNECT = { 때리: '때려', 때렸: '때려', 걷어찼: '걷어차', 밀치: '밀쳐', 밀쳤: '밀쳐', 던지: '던져', 던졌: '던져', 부수: '부숴', 부쉈: '부숴', 훔치: '훔쳐', 훔쳤: '훔쳐', 깨뜨리: '깨뜨려', 깨뜨렸: '깨뜨려', 찌르: '찔러', 찔렀: '찔러', 잡아당기: '잡아당겨' };
 export function methodOnly(s) {
   let t = normalizeAct(s);
+  // '…다고 피해자가 진술하였다' 같은 진술 표현 제거
+  t = t.replace(/(?:다|라)고\s*(?:피해자|목격자|신고자|행인)[가-힣]{0,2}\s*(?:진술|말|얘기|그러)[가-힣]*$/, '다');
+  // 앞부분 덜어내기: '…20살에게 주먹으로' → '주먹으로', 아니면 '…에서 ' 앞의 장소
   const i = t.lastIndexOf('에게 ');
   if (i > 0 && i < t.length - 6) t = t.slice(i + 3);
-  else t = t.replace(/^.{0,30}?에서\s+/, '');
-  t = t.replace(/\s*(?:하여|하고)?\s*폭행(?:하였다|했다|했어|함)\.?$/, '').replace(/때리고$/, '때려').trim();
-  return t;
+  else t = t.replace(/^.{0,40}?에서\s+/, '');
+  // 주어 제거: '모르는 남자가 …', '피의자가 …'
+  t = t.replace(/^(?:모르는|처음\s*보는|낯선)?\s*(?:남자|여자|남성|여성|사람|피의자|가해자|손님)(?:가|이|는)\s+/, '');
+  // 피해자 인적사항은 '피해자의'로
+  t = t.replace(/피해자\s+[가-힣]{2,4}(?:\s*\(?\d{1,3}\s*(?:살|세)\)?)?\s*의\s/, '피해자의 ');
+  // 첫 행위 동사까지만 ('때리고 지하철역 쪽으로 도망갔다' → '때려')
+  const m = ACT_STEM.exec(t);
+  if (m) {
+    const stem = m[1].replace(/\s/g, '');
+    return (t.slice(0, m.index) + (ACT_CONNECT[stem] || m[1])).replace(/\s{2,}/g, ' ').trim();
+  }
+  return t.replace(/\s*(?:하여|하고)?\s*폭행(?:하였다|했다|했어|함)\.?$/, '').replace(/때리고$/, '때려').trim();
 }
 
 export function formalize(s) {
   let t = String(s || '').replace(/\s+/g, ' ').trim().replace(/[,.。!?~…]+$/, '').trim();
   for (let i = 0; i < 3; i++) t = t.replace(LEAD, '').replace(SUBJ, '');
-  for (const [re, rep] of ENDINGS) if (re.test(t)) { t = t.replace(re, rep); break; }
+  let hit = false;
+  for (const [re, rep] of ENDINGS) if (re.test(t)) { t = t.replace(re, rep); hit = true; break; }
+  if (!hit) {
+    const m = /([가-힣])(어|고)$/.exec(t);
+    if (m && (m[1].charCodeAt(0) - 0xac00) % 28 === 20) t = `${t.slice(0, -1)}다`; // ㅆ 받침: 졌어 → 졌다
+  }
   return t;
 }
 const stripTimes = (s) => s.replace(TIME_RE, ' ').replace(CLOCK_RE, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:에|의|경|쯤)\s+/, '').trim();
@@ -195,7 +215,8 @@ function placeBefore(clause, verbRe) {
       const parts = [toks[i].replace(/에서$/, '')];
       for (let j = i - 1; j >= 0 && parts.length < 4; j--) {
         const t = toks[j];
-        if (/(?:에|분에|시에|경|쯤|서|고|며|니|었|았|했|도|가|는|은|이|를|을|한테|에게)$/.test(t) || TIME_RE.test(t) || /^\d/.test(t)) { TIME_RE.lastIndex = 0; break; }
+        const roadNo = /^\d+(?:-\d+)?(?:번지|호)?$/.test(t) && j > 0 && /(?:로|길|동|리)$/.test(toks[j - 1]);
+        if (!roadNo && (/(?:에|분에|시에|경|쯤|서|고|며|니|었|았|했|도|가|는|은|이|를|을|한테|에게)$/.test(t) || TIME_RE.test(t) || /^\d/.test(t))) { TIME_RE.lastIndex = 0; break; }
         TIME_RE.lastIndex = 0;
         parts.unshift(t);
       }
@@ -290,6 +311,15 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
       }
       if (INJURY.test(m[2])) add('victim.injury', formalize(m[2]), src, s, 'check');
     }
+    for (const m of s.matchAll(POST_STMT_RE)) {
+      if (stmtSpans.some(([a, b]) => m.index >= a && m.index < b)) continue;
+      const src = ROLE_SOURCE(m[2]);
+      const val = formalize(stripTimes(m[1])).replace(/(았|었|였|했)$/, '$1다');
+      stmtSpans.push([m.index, m.index + m[0].length]);
+      if (src === 'statement:reporter' || !ROLE_SLOT[src]) continue;
+      add(ROLE_SLOT[src], val, src, s, 'high');
+      if (INJURY.test(m[1])) add('victim.injury', formalize(m[1]), src, s, 'check');
+    }
     for (const m of s.matchAll(HEARSAY_RE)) {
       const src = ROLE_SOURCE(m[1]);
       const val = formalize(`${m[2]}${m[3]}대`).replace(/다고 함$/, '다');
@@ -317,17 +347,28 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
       }
 
       // 범행 방법·장소 (경찰관이 직접 본 행위)
-      if (ACT.test(c) && !quoted && !/신고/.test(c)) {
+      if (ACT.test(c) && !/신고/.test(c)) {
         const body = formalize(stripArrival(stripTimes(c)));
-        if (body.length > 5) add('offense.method', methodOnly(body), 'observed', s, 'check', '행위 표현');
+        const speaker = /(피해자|목격자|행인|신고자)(?:가|는|도|이|은)?\s*(?:진술|말|얘기|그러)/.exec(s)?.[1];
+        const stmtSrc = !quoted ? 'observed' : speaker === '피해자' ? 'statement:victim' : speaker === '신고자' ? 'statement:reporter' : 'statement:witness';
+        if (body.length > 5) add('offense.method', methodOnly(body), stmtSrc, s, 'check', quoted ? '진술 속 행위' : '행위 표현');
         const vi = victimInfo(s);
         if (vi) add('victim.name', vi.text, 'observed', s, 'check', '피해자 인적사항');
         const pl = placeBefore(c, ACT);
         if (pl) add('offense.place', pl, 'observed', s, 'check');
       }
 
+      // 도주 방향·인상착의 (미검거 사건)
+      const fl = /([가-힣0-9]+)\s*(쪽|방향|방면)으로\s*(?:도망|달아나|달아났|도주|뛰어|걸어)/.exec(c);
+      if (fl) add('suspect.flight', `${fl[1]} ${fl[2]}으로 도주`, quoted ? 'statement:victim' : 'observed', s, 'check');
+      const who = /(모르는|처음\s*보는|낯선)\s*(남자|여자|남성|여성|사람)/.exec(c);
+      if (who) {
+        const cloth = /([가-힣]+\s*(?:옷|패딩|점퍼|잠바|모자|티셔츠|바지|후드|마스크)(?:를|을)?\s*(?:입은|쓴|착용한)?)/.exec(c);
+        add('suspect.description', `${who[2]}${cloth ? `, ${cloth[1].trim()}` : ''} (성명 불상)`, quoted ? 'statement:victim' : 'observed', s, 'check', '인상착의');
+      }
+
       // 상처
-      if (INJURY.test(c) && !quoted) add('victim.injury', formalize(stripArrival(stripTimes(c))), 'observed', s, 'check');
+      if (INJURY.test(c) && !quoted) add('victim.injury', formalize(stripArrival(stripTimes(c))).replace(/^피해자(?:는|가|의|도)\s*/, ''), 'observed', s, 'check');
 
       // 체포 장소·체포자
       if (/체포|붙잡|검거/.test(c) && !/려고|려 해|체포하면서|체포와 동시에|체포 후|체포한 뒤/.test(c)) {

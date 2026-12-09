@@ -4,7 +4,8 @@
   "documents": [
     "crime_facts",
     "arrest_report",
-    "dispatch_report"
+    "dispatch_report",
+    "incident_report"
   ],
   "offenses": [
     "assault",
@@ -16,7 +17,8 @@
   ],
   "rules": [
     "common",
-    "arrest"
+    "arrest",
+    "incident"
   ],
   "scenarios": [
     "S01_bar_assault_incomplete",

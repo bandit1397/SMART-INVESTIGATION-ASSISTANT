@@ -143,7 +143,7 @@ export function itemResults(docId, ctx) {
       const match = it.match || 'all';
       const filled = match === 'any' ? each.some(Boolean) : each.every(Boolean);
       out.push({ docId, id: it.id, label: it.label, section: sec.id, sectionTitle: sec.title, slots: it.slots, match,
-        required, optional: it.required === false || it.required == null, filled, missing: required && !filled,
+        required, optional: (it.required === false || it.required == null) && (it.optional_when ? evalCond(it.optional_when, ctx) : true), filled, missing: required && !filled,
         priority: it.priority ?? 3, question: it.question, quick_answers: it.quick_answers || [], observed_only: !!it.observed_only });
     }
   }
@@ -409,12 +409,20 @@ function requiredSlotSet(results) {
 const tidy = (s) => s.replace(/[ \t]{2,}/g, ' ').replace(/ ([,.])/g, '$1').replace(/\.\./g, '.').trim();
 const joinSegs = (segs, schema, c, req, showSources) => tidy(segs.map((t) => segment(t, schema, c, req, showSources)).filter(Boolean).join(' '));
 
+/** '입술이 찢어졌다의 상해' → '입술이 찢어지는 상해' (말한 그대로의 상처 표현을 '…의 상해' 앞에 맞춘다) */
+const INJ_VERB = [[/졌다$/, '지는'], [/쳤다$/, '치는'], [/났다$/, '나는'], [/들었다$/, '드는'], [/부었다$/, '붓는'], [/었다$/, '은'], [/았다$/, '은'], [/였다$/, '인']];
+function injuryNoun(text) {
+  return text.replace(/([가-힣]+다)((?:\s*〔[^〕]*〕)?)의 상해/g, (all, w, tag) => {
+    for (const [re, rep] of INJ_VERB) if (re.test(w)) return `${w.replace(re, rep)}${tag} 상해`;
+    return all;
+  });
+}
 function renderCrimeFacts(schema, c, ctx, results, showSources) {
   const req = requiredSlotSet(results);
   const out = schema.documents.crime_facts.output;
   const intro = joinSegs([...(out.header || []), ...(out.relation || [])], schema, c, req, showSources);
   const facts = ctx.offenses.map((o, i) => {
-    const body = joinSegs([{ text: o.fact_template, keep_optional_blank: false }], schema, c, req, showSources);
+    const body = injuryNoun(joinSegs([{ text: o.fact_template, keep_optional_blank: false }], schema, c, req, showSources));
     return ctx.offenses.length > 1 ? `${i + 1}. ${o.name}\n${body}` : body;
   });
   if (!facts.length) facts.push(blankMark('offense.ids', '죄명을 선택하세요'));
@@ -447,8 +455,12 @@ export function render(schema, c, { showSources = false } = {}) {
       const list = facts.length ? facts : [blankMark(nec.list_slots[0], '도망 또는 증거인멸 염려의 구체적 사실 — 피의자가 실제로 한 행동')];
       sections.push({ id: 'necessity', title: '③ 체포의 필요성(체포한 이유)', text: `${nec.intro}\n${list.map((f, i) => `  ${letters[i] || i + 1}. ${f}`).join('\n')}` });
     } else {
-      // 일반 보고서: 섹션별 ○ 라벨: 값
+      // 일반 보고서: 섹션별 ○ 라벨: 값 (사건발생보고는 맨 앞에 범죄사실 요지)
       const req = requiredSlotSet(results);
+      if (doc.output.include_crime_facts) {
+        const cf = renderCrimeFacts(schema, c, ctx, itemResults('crime_facts', ctx), showSources);
+        sections.push({ id: 'facts', title: '범죄사실(요지)', text: [cf.intro, cf.body].filter(Boolean).join('\n') });
+      }
       for (const sid of doc.output.sections) {
         const sec = doc.sections.find((x) => x.id === sid);
         const lines = [];

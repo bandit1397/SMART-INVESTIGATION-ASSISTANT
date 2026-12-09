@@ -1,5 +1,5 @@
 // SIS 현장 수사서류 — 1단계 PWA (AI 없이 오프라인 동작)
-import { loadSchema, evaluate, render, toPlainText, finalizeParts, blanksOf, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
+import { loadSchema, evaluate, render, toPlainText, finalizeParts, blanksOf, makeCtx, documentSlots, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
 import { classifyNarrative, classifyAnswer, guessOffenses } from './classify.js';
 
 const SCHEMA_BASE = '../schema/';
@@ -8,7 +8,7 @@ const STORE_KEY = 'sis.v1.cases';
 const CUR_KEY = 'sis.v1.current';
 const TTL_HOURS = 72; // NFR-04: 자동 삭제
 
-const DOC_NAMES = { crime_facts: '범죄사실', arrest_report: '현행범인체포서', dispatch_report: '출동 수사보고' };
+const DOC_NAMES = { crime_facts: '범죄사실', arrest_report: '현행범인체포서', dispatch_report: '출동 수사보고', incident_report: '사건발생보고(미검거)' };
 const SCENARIO_LABELS = {
   S01_bar_assault_incomplete: 'S01 주점 폭행 (첫 진술만)',
   S02_store_obstruction_complete: 'S02 편의점 업무방해 (완성)',
@@ -337,6 +337,7 @@ function viewAsk() {
   }
   const frag = h('div');
   if (vm.active) { frag.append(voiceCard()); return frag; }
+  if (c.narrative || narrEdit) frag.append(narrativeCard(c));
   frag.append(speakCard());
   if (speakOpen) return frag;
   if (asr.ok && 'speechSynthesis' in window && pending.length) frag.append(voiceStartCard(pending.length));
@@ -572,14 +573,8 @@ function viewDraft() {
       !res.canFinalize ? h('div', { class: 'muted', style: 'margin-top:4px' }, `확정 불가 — 차단 ${res.fired.block.length}건, 누락 항목 ${nMiss}건`) : null,
       h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => go('check') }, '검증 결과 보기'))));
   }
-  if (c.narrativeFacts) {
-    frag.append(h('div', { class: 'card hl' },
-      h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, '📝 정황으로 작성한 범죄사실'), h('span', { class: 'spacer' }),
-        h('button', { class: 'btn small', onclick: () => copyText(c.narrativeFacts.text) }, '복사'),
-        confirmButton('지우기', () => { delete c.narrativeFacts; touch(); renderView(); })),
-      h('div', { class: 'muted', style: 'margin:4px 0' }, `${c.narrativeFacts.model ? `✨ ${c.narrativeFacts.model}` : '규칙'}로 작성 · 말한 정황만 사용 · ( )는 채워야 할 구성요건. 아래 항목별 초안과 비교해 확인하세요.`),
-      highlightBlanks(c.narrativeFacts.text)));
-  }
+  frag.append(narrativeCard(c));
+  frag.append(narrativeFactsCard(c));
   for (const d of c.documents) {
     const card = h('div', { class: 'card' },
       h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, shown[d].title), h('span', { class: 'spacer' }),
@@ -1278,7 +1273,13 @@ function findResults() {
     renderView();
   } }, ai.ok ? '📝 고른 죄명으로 범죄사실 바로 작성 (✨ AI)' : '📝 고른 죄명으로 범죄사실 바로 작성'));
   if (factsDraft) wrap.append(factsDraftCard(factsDraft));
-  wrap.append(h('div', { class: 'muted', style: 'margin:10px 0 6px' }, '작성할 서류는 아래 “새 사건”에서 고른 서류로 만듭니다.'),
+  const ARREST_DOCS = ['crime_facts', 'arrest_report', 'dispatch_report'];
+  const isIncident = newDocs.has('incident_report') && !newDocs.has('arrest_report');
+  wrap.append(h('div', { class: 'muted', style: 'margin:12px 0 6px' }, '피의자를 검거했습니까?'),
+    h('div', { class: 'chips' },
+      h('button', { type: 'button', class: 'chip' + (!isIncident ? ' on' : ''), onclick: () => { newDocs = new Set(ARREST_DOCS); renderView(); } }, '검거(체포) — 체포서·출동보고'),
+      h('button', { type: 'button', class: 'chip' + (isIncident ? ' on' : ''), onclick: () => { newDocs = new Set(['incident_report']); renderView(); } }, '미검거 — 사건발생보고')));
+  wrap.append(h('div', { class: 'muted', style: 'margin:10px 0 6px' }, `작성할 서류: ${[...newDocs].map((d) => DOC_NAMES[d]).join(', ') || '없음'}`),
     h('button', { class: 'btn primary block-w', onclick: () => {
       const chosen = [...findSel].sort().map((i) => findRes.candidates[i]).filter(Boolean);
       if (!chosen.length) return toast('죄명을 하나 이상 고르세요');
@@ -1291,12 +1292,16 @@ function findResults() {
         customs[id] = customOffense(id, cd);
       }
       createCase(Object.keys(DOC_NAMES).filter((d) => newDocs.has(d)), ids, {}, undefined, customs);
-      if (factsDraft) { cur().narrativeFacts = { text: factsDraftText(factsDraft), model: factsDraft.model, narrative: findText, at: Date.now() }; touch(); }
+      const nc = cur();
+      nc.narrative = findText;
+      if (newDocs.has('incident_report') && !newDocs.has('arrest_report')) nc.slots['case.suspect_status'] = { value: '불상(미검거)', source: 'observed' };
+      // 정황 속 사실 중 범죄사실 구성요건에 해당하는 것은 바로 넣고(자동 입력 표시), 나머지는 확인 목록으로
+      const rest = applyNarrative(nc);
+      if (factsDraft) nc.narrativeFacts = { text: factsDraftText(factsDraft), model: factsDraft.model, basis: narrativeBasis(nc), at: Date.now() };
+      touch();
       factsDraft = null;
-      // 말한 정황을 그대로 항목 찾기로 넘긴다 (확인 후 저장)
-      speakText = findText; speakOpen = true;
-      speakCands = classifyNarrative(findText, { now: new Date() });
-      if (!speakCands.filter((x) => x.id !== '_note').length) speakCands = null;
+      speakText = findText; speakOpen = !!rest.length;
+      speakCands = rest.length ? rest : null;
       findText = ''; findRes = null; findSel.clear(); factsDraft = null;
       go('ask');
     } }, '고른 죄명으로 사건 만들기 →'));
@@ -1383,3 +1388,120 @@ function factsDraftCard(fd) {
     fd.questions?.length ? h('div', { class: 'muted' }, h('div', { style: 'font-weight:700' }, '확인할 점'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, fd.questions.map((q) => h('li', {}, q)))) : null,
     h('div', { class: 'muted', style: 'margin-top:6px' }, '아래 [고른 죄명으로 사건 만들기]를 누르면 이 초안도 사건에 함께 저장됩니다.'));
 }
+
+// ---------- 사건 정황 (수정 가능) → 구성요건 자동 입력 → 범죄사실 ----------
+let narrEdit = false;
+let narrBusy = false;
+
+/** 범죄사실에 쓰이는 칸 (구성요건·육하원칙·피해·피의자 인상착의) */
+function factSlots(c) {
+  const set = new Set(['offense.occurred_at', 'offense.place', 'offense.method', 'offense.target', 'offense.motive', 'offense.result', 'offense.weapon',
+    'victim.name', 'victim.injury', 'suspect.name', 'suspect.description', 'suspect.flight', 'statements.victim', 'statements.witness', 'investigation.leads']);
+  for (const o of makeOffenseList(c)) for (const el of o.elements || []) el.slots.forEach((x) => set.add(x));
+  return set;
+}
+
+/**
+ * 정황을 분석해 범죄사실 칸은 바로 넣는다 (auto 표시). 경찰관이 직접 넣은 값은 덮어쓰지 않는다.
+ * 정황을 고쳐 다시 분석하면 전에 자동으로 넣은 값은 지우고 다시 넣는다.
+ * 반환: 범죄사실 칸이 아닌 후보 (확인 목록용)
+ */
+function applyNarrative(c) {
+  // 전에 자동으로 넣은 값 지우기
+  for (const [id, v] of Object.entries(c.slots)) {
+    if (Array.isArray(v)) { const keep = v.filter((e) => !e.auto); if (keep.length) c.slots[id] = keep; else delete c.slots[id]; }
+    else if (v?.auto) delete c.slots[id];
+  }
+  if (!c.narrative?.trim()) return [];
+  const cands = classifyNarrative(c.narrative, { now: new Date(c.createdAt || Date.now()) });
+  const fs = factSlots(c);
+  const docSlots = new Set(documentSlots(makeCtx(schema, c)));
+  const rest = [];
+  for (const x of cands) {
+    const def = schema.slotDefs[x.id];
+    if (!def || x.id === '_note') { if (x.id === '_note') rest.push(x); continue; }
+    if (!docSlots.has(x.id) && !fs.has(x.id)) continue; // 이 사건 서류에 없는 칸(예: 미검거 사건의 체포 항목)은 버린다
+    if (!fs.has(x.id) || x.conflict) { rest.push(x); continue; }
+    const entry = { value: x.value, source: x.source || defaultSource(x.id), quote: x.sentence, auto: true };
+    if (def.type === 'list:text') {
+      const list = Array.isArray(c.slots[x.id]) ? c.slots[x.id] : [];
+      if (!list.some((e) => e.value === x.value)) c.slots[x.id] = [...list, entry];
+    } else if (!isFilled(c, x.id)) {
+      c.slots[x.id] = entry;
+    }
+  }
+  return rest;
+}
+
+const narrativeBasis = (c) => JSON.stringify([c.narrative || '', factsForAI(c), c.offenses]);
+
+function narrativeCard(c) {
+  const card = h('div', { class: 'card speak' });
+  if (!narrEdit) {
+    const nAuto = Object.values(c.slots).flatMap((v) => (Array.isArray(v) ? v : [v])).filter((e) => e?.auto).length;
+    appendAll(card, h('div', { class: 'row' },
+      h('div', { style: 'flex:1;min-width:0' },
+        h('div', { style: 'font-weight:800' }, '📋 사건 정황'),
+        c.narrative ? h('div', { class: 'muted narr-preview' }, c.narrative) : h('div', { class: 'muted' }, '정황을 말하거나 쓰면 범죄사실 항목에 바로 넣습니다.'),
+        nAuto ? h('div', { class: 'muted', style: 'margin-top:4px' }, `정황에서 자동 입력한 항목 ${nAuto}개 (🗣 표시) — 정황을 고치면 다시 맞춰집니다`) : null),
+      h('button', { class: 'btn small', onclick: () => { narrEdit = true; renderView(); } }, c.narrative ? '수정' : '쓰기')));
+    return card;
+  }
+  const ta = h('textarea', { rows: 6, placeholder: '예) 피해자가 직불카드를 분실하였다. 습득한 피의자가 편의점에서 물건을 구입하면서 사용하였다.' });
+  ta.value = c.narrative || '';
+  appendAll(card, h('div', { style: 'font-weight:800;margin-bottom:6px' }, '📋 사건 정황 수정'),
+    h('div', { class: 'muted', style: 'margin-bottom:6px' }, '저장하면 정황을 다시 분석해 범죄사실 항목을 맞춥니다. 직접 입력한 값은 바꾸지 않습니다.'),
+    asr.ok ? h('div', { class: 'row', style: 'margin-bottom:6px' }, micButton((t) => { ta.value = (ta.value ? `${ta.value}\n` : '') + t; }, '🎤 이어서 말하기')) : null,
+    ta,
+    h('div', { class: 'q-actions' },
+      h('button', { class: 'btn', onclick: () => { narrEdit = false; renderView(); } }, '취소'),
+      h('button', { class: 'btn primary', onclick: () => {
+        c.narrative = ta.value.trim();
+        const rest = applyNarrative(c);
+        narrEdit = false;
+        touch();
+        const others = rest.filter((x) => x.id !== '_note');
+        if (others.length) { speakText = c.narrative; speakCands = rest; speakOpen = true; }
+        toast(others.length ? `정황을 반영했습니다. 다른 항목 ${others.length}개는 확인 후 저장하세요` : '정황을 반영했습니다');
+        if (others.length && view !== 'ask') go('ask'); else renderView();
+      } }, '저장하고 다시 분석')));
+  return card;
+}
+
+/** 정황 + 입력 사항을 종합한 범죄사실 (AI). 정황·입력이 바뀌면 다시 작성하라고 표시 */
+function narrativeFactsCard(c) {
+  const nf = c.narrativeFacts;
+  if (!nf && !c.narrative) return h('div');
+  const stale = nf && nf.basis !== narrativeBasis(c);
+  const card = h('div', { class: 'card hl' });
+  const rewrite = async (e) => {
+    if (narrBusy) return;
+    narrBusy = true; e.target.disabled = true; e.target.textContent = '✨ 작성 중…';
+    try {
+      const offenses = makeOffenseList(c).map((o) => ({ name: o.name, law: o.law?.name || '', article: o.law?.article || '' }));
+      const facts = factsForAI(c);
+      const r = await postJSON('/api/ai/facts', { narrative: c.narrative || '', offenses, facts });
+      if (!r.items?.length) throw new Error('빈 응답');
+      c.narrativeFacts = { text: factsDraftText(r), model: r.model, basis: narrativeBasis(c), at: Date.now(), warnings: r.items.flatMap((it) => it.warnings || []).map((w) => w.text), questions: r.questions || [] };
+      touch();
+    } catch (err) { toast(`작성 실패: ${err.message}`); }
+    narrBusy = false;
+    renderView();
+  };
+  appendAll(card, h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, '📝 정황 + 입력 사항으로 작성한 범죄사실'), h('span', { class: 'spacer' }),
+    ai.ok ? h('button', { class: 'btn small', onclick: rewrite }, nf ? '✨ 다시 작성' : '✨ 작성') : null,
+    nf ? h('button', { class: 'btn small', onclick: () => copyText(nf.text) }, '복사') : null,
+    nf ? confirmButton('지우기', () => { delete c.narrativeFacts; touch(); renderView(); }) : null));
+  if (!nf) {
+    appendAll(card, h('div', { class: 'muted' }, ai.ok ? '[✨ 작성]을 누르면 정황과 지금까지 입력한 사항을 모두 넣어 죄명별 범죄사실을 씁니다.' : '외부 AI가 꺼져 있습니다. 아래 서류별 초안이 정황과 입력 사항으로 만들어집니다.'));
+    return card;
+  }
+  if (stale) appendAll(card, h('div', { class: 'rule warn', style: 'margin:6px 0' }, '정황이나 입력 사항이 바뀌었습니다. [✨ 다시 작성]을 누르면 반영됩니다.'));
+  appendAll(card, h('div', { class: 'muted', style: 'margin:4px 0' }, `${nf.model ? `✨ ${nf.model}` : '규칙'} · 정황과 입력 사항만 사용 · ( )는 채워야 할 구성요건`),
+    highlightBlanks(nf.text, nf.warnings || []),
+    nf.warnings?.length ? h('div', { class: 'rule block', style: 'margin-top:6px' }, `입력에 없던 표현 ${nf.warnings.length}건(노란 표시) — 확인하세요`) : null,
+    nf.questions?.length ? h('div', { class: 'muted', style: 'margin-top:6px' }, h('div', { style: 'font-weight:700' }, '확인할 점'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, nf.questions.map((q) => h('li', {}, q)))) : null);
+  return card;
+}
+
+function appendAll(el, ...xs) { el.append(...xs.filter((x) => x != null && x !== false)); }

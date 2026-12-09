@@ -102,6 +102,35 @@ for (const name of schema.index.scenarios) {
   console.log(`${bad ? 'FAIL' : 'PASS'}  추가 말하기·죄명 추정 ${X.cases.length - bad}/${X.cases.length}`);
   if (bad) failed++;
 }
+// 사건발생보고(미검거): 피의자·체포 항목을 묻지 않고, 성명불상자로 쓴다
+{
+  const errs = [];
+  const c = { documents: ['incident_report'], offenses: ['assault'], slots: {
+    'case.suspect_status': { value: '불상(미검거)', source: 'observed' },
+    'offense.occurred_at': { value: '2026-12-09T23:10', source: 'statement:victim' },
+    'offense.place': { value: '가상시 가상구 가상로 5 앞 인도', source: 'statement:victim' },
+    'victim.name': { value: '홍가명(31세)', source: 'document' },
+    'offense.method': { value: '주먹으로 피해자의 얼굴을 1회 때려', source: 'statement:victim' },
+  } };
+  const res = evaluate(schema, c);
+  const asked = res.queue.flatMap((q) => q.slots);
+  for (const bad of ['suspect.name', 'arrest.arrested_at', 'rights.items', 'statements.suspect', 'statements.suspect_favorable']) if (asked.includes(bad)) errs.push(`미검거인데 ${bad} 를 물음`);
+  if (res.fired.block.some((r) => r.id === 'C03_FAVORABLE_MISSING')) errs.push('미검거인데 유리한 정황 누락 차단');
+  if (!res.fired.warn.some((r) => r.id === 'I01_NO_SUSPECT_LEAD')) errs.push('피의자 단서 없음 경고가 없음');
+  for (const need of ['victim.injury', 'post.other_actions']) if (!asked.includes(need)) errs.push(`${need} 를 묻지 않음`);
+  const t = toPlainText(render(schema, c).incident_report);
+  {
+    const c2 = { documents: ['crime_facts'], offenses: ['injury'], slots: { ...c.slots, 'victim.injury': { value: '입술이 찢어졌다', source: 'observed' } } };
+    const t2 = toPlainText(render(schema, c2).crime_facts);
+    if (!t2.includes('입술이 찢어지는 상해를 가하였다')) errs.push(`상해 표현 다듬기 실패: ${t2.split('\n').pop()}`);
+  }
+  for (const want of ['피의자는 성명 불상의 사람이다.', '피의자는 2026. 12. 9. 23:10경 가상시 가상구 가상로 5 앞 인도에서', '[1. 사건 개요]', '( 피해 내용 )']) if (!t.includes(want)) errs.push(`보고서에 "${want}" 없음`);
+  if (/[⟪⟫⟦⟧]|이\(가\)|\[미확인/.test(t)) errs.push('보고서 문장 깨짐');
+  console.log(`${errs.length ? 'FAIL' : 'PASS'}  사건발생보고(미검거)`);
+  errs.forEach((e) => console.log(`      ✗ ${e}`));
+  if (errs.length) failed++;
+  if (showRender) console.log(`\n----- 사건발생보고 -----\n${t}\n`);
+}
 // 질문별 답변 분류 (scenarios/answers.json)
 {
   const A = JSON.parse(fs.readFileSync(path.join(root, 'scenarios', 'answers.json'), 'utf8'));

@@ -41,7 +41,22 @@
       "id": "C03_FAVORABLE_MISSING",
       "severity": "block",
       "when": {
-        "empty": "statements.suspect_favorable"
+        "all": [
+          {
+            "empty": "statements.suspect_favorable"
+          },
+          {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "특정되었으나 미검거",
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          }
+        ]
       },
       "message": "피의자에게 유리한 진술·정황 란이 비어 있습니다. 없으면 '없음'으로 명시해야 합니다(객관의무).",
       "ask": {

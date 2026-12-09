@@ -151,7 +151,17 @@
           "slots": [
             "statements.suspect"
           ],
-          "required": true,
+          "required": {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "특정되었으나 미검거",
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          },
           "priority": 2,
           "question": "피의자는 무엇이라고 진술(변명)했습니까? 진술을 거부했다면 '진술 거부'라고 답하세요.",
           "quick_answers": [
@@ -167,7 +177,17 @@
           "slots": [
             "statements.suspect_favorable"
           ],
-          "required": true,
+          "required": {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "특정되었으나 미검거",
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          },
           "priority": 2,
           "question": "피의자에게 유리한 진술이나 정황(쌍방폭행 주장, 피해자 선행 행위 등)이 있습니까? 없으면 '없음'.",
           "quick_answers": [

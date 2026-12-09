@@ -12,6 +12,23 @@
   },
   "groups": [
     {
+      "id": "case",
+      "label": "사건 구분",
+      "slots": [
+        {
+          "id": "case.suspect_status",
+          "label": "피의자 검거 여부",
+          "type": "enum",
+          "options": [
+            "검거(체포)",
+            "특정되었으나 미검거",
+            "불상(미검거)"
+          ],
+          "help": "미검거면 체포 관련 항목은 묻지 않습니다"
+        }
+      ]
+    },
+    {
       "id": "report",
       "label": "신고·출동",
       "slots": [
@@ -128,6 +145,16 @@
         {
           "id": "suspect.relation_to_victim",
           "label": "피해자와의 관계",
+          "type": "text"
+        },
+        {
+          "id": "suspect.description",
+          "label": "피의자 인상착의(성별·나이대·키·옷차림 등)",
+          "type": "text"
+        },
+        {
+          "id": "suspect.flight",
+          "label": "도주 방향·수단",
           "type": "text"
         }
       ]
@@ -410,6 +437,22 @@
         {
           "id": "post.other_actions",
           "label": "기타 조치(피해자 보호·분리, 증거 확보 등)",
+          "type": "list:text"
+        }
+      ]
+    },
+    {
+      "id": "investigation",
+      "label": "수사 단서·계획",
+      "slots": [
+        {
+          "id": "investigation.leads",
+          "label": "수사 단서(CCTV·목격자·카드 사용 내역 등)",
+          "type": "list:text"
+        },
+        {
+          "id": "investigation.plan",
+          "label": "향후 수사 계획",
           "type": "list:text"
         }
       ]
