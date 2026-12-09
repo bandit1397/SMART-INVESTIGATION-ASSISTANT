@@ -1,5 +1,5 @@
 // SIS 현장 수사서류 — 1단계 PWA (AI 없이 오프라인 동작)
-import { loadSchema, evaluate, render, toPlainText, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
+import { loadSchema, evaluate, render, toPlainText, finalizeParts, blanksOf, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
 import { classifyNarrative, classifyAnswer } from './classify.js';
 
 const SCHEMA_BASE = '../schema/';
@@ -515,17 +515,34 @@ async function copyText(text) {
   }
   toast('복사했습니다');
 }
-function highlight(text) {
-  // [미확인 ...] 과 〔근거〕 를 눈에 띄게 표시
+let blankStyle = localStorage.getItem('sis.blankStyle') || 'label'; // 'label': ( 항목 ) / 'empty': (      )
+
+/** 빈칸을 누르면 그 항목 질문으로 이동 */
+function jumpToSlot(slot) {
+  const c = cur();
+  const res = evaluate(schema, c);
+  const q = res.queue.find((x) => x.slots.includes(slot));
+  if (q) { skipped.delete(q.key); focusKey = q.key; go('ask'); return; }
+  go('input');
+  setTimeout(() => document.querySelector(`[data-slot="${slot}"]`)?.scrollIntoView({ block: 'center' }), 50);
+}
+
+function draftText(text) {
+  // 빈칸( )은 눌러서 입력, 〔근거〕는 작게
   const pre = h('pre', { class: 'draft' });
-  const re = /(\[미확인[^\]]*\])|(〔[^〕]*〕)/g;
-  let last = 0, m;
-  while ((m = re.exec(text))) {
-    pre.append(text.slice(last, m.index));
-    pre.append(h('span', { class: m[1] ? 'mark-unconf' : 'mark-src' }, m[0]));
-    last = re.lastIndex;
+  for (const p of finalizeParts(text, blankStyle)) {
+    if (p.blank) {
+      pre.append(h('span', { class: 'blank' + (p.label.startsWith('확인 필요') ? ' check' : ''), title: `${p.label} — 눌러서 입력`, onclick: () => jumpToSlot(p.slot) }, p.text));
+      continue;
+    }
+    const re = /〔[^〕]*〕/g;
+    let last = 0, m;
+    while ((m = re.exec(p.text))) {
+      pre.append(p.text.slice(last, m.index), h('span', { class: 'mark-src' }, m[0]));
+      last = re.lastIndex;
+    }
+    pre.append(p.text.slice(last));
   }
-  pre.append(text.slice(last));
   return pre;
 }
 function viewDraft() {
@@ -533,29 +550,37 @@ function viewDraft() {
   const res = evaluate(schema, c);
   const shown = render(schema, c, { showSources });
   const plain = render(schema, c, { showSources: false });
+  const allBlanks = new Map();
+  for (const d of c.documents) for (const sec of shown[d].sections) for (const b of blanksOf(sec.text)) allBlanks.set(b.slot + b.label, b);
+  const nBlank = allBlanks.size;
   const frag = h('div');
   frag.append(h('div', { class: 'row', style: 'margin-bottom:10px' },
     h('h2', { style: 'margin:0' }, '초안'), h('span', { class: 'spacer' }),
-    h('button', { class: 'chip' + (showSources ? ' on' : ''), onclick: () => { showSources = !showSources; renderView(); } }, '근거 표시')));
-  if (!res.canFinalize) {
+    h('button', { class: 'chip' + (showSources ? ' on' : ''), onclick: () => { showSources = !showSources; renderView(); } }, '근거 표시'),
+    h('button', { class: 'chip', title: '빈칸 모양', onclick: () => { blankStyle = blankStyle === 'label' ? 'empty' : 'label'; localStorage.setItem('sis.blankStyle', blankStyle); renderView(); } },
+      blankStyle === 'label' ? '빈칸: ( 항목 )' : '빈칸: (    )')));
+  if (nBlank || !res.canFinalize) {
     const nMiss = Object.values(res.missing).reduce((a, l) => a + l.length, 0);
-    frag.append(h('div', { class: 'rule block' }, `확정 불가 — 차단 ${res.fired.block.length}건, 누락 항목 ${nMiss}건. 초안은 참고용입니다.`,
+    frag.append(h('div', { class: 'rule block' },
+      h('div', { style: 'font-weight:800' }, `미완성 · 빈칸 ${nBlank}개`),
+      h('div', {}, '입력한 사실만으로 문장을 만들었습니다. 빈칸 ( )을 누르면 그 항목을 바로 입력할 수 있습니다.'),
+      !res.canFinalize ? h('div', { class: 'muted', style: 'margin-top:4px' }, `확정 불가 — 차단 ${res.fired.block.length}건, 누락 항목 ${nMiss}건`) : null,
       h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => go('check') }, '검증 결과 보기'))));
   }
   for (const d of c.documents) {
     const card = h('div', { class: 'card' },
       h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, shown[d].title), h('span', { class: 'spacer' }),
-        h('button', { class: 'btn small', onclick: () => copyText(toPlainText(plain[d])) }, '전체 복사')));
-    shown[d].sections.forEach((s, i) => {
+        h('button', { class: 'btn small', onclick: () => copyText(toPlainText(plain[d], blankStyle)) }, '전체 복사')));
+    shown[d].sections.forEach((sec, i) => {
       card.append(h('div', { class: 'draft-sec' },
-        h('div', { class: 'row' }, h('h3', {}, s.title), h('span', { class: 'spacer' }),
-          h('button', { class: 'btn small', onclick: () => copyText(plain[d].sections[i].text) }, '복사')),
-        highlight(s.text)));
+        h('div', { class: 'row' }, h('h3', {}, sec.title), h('span', { class: 'spacer' }),
+          h('button', { class: 'btn small', onclick: () => copyText(finalizeParts(plain[d].sections[i].text, blankStyle).map((p) => p.text).join('')) }, '복사')),
+        draftText(sec.text)));
     });
     frag.append(card);
   }
   frag.append(h('div', { class: 'muted', style: 'text-align:center;margin:10px 0 20px' },
-    '복사 텍스트에는 근거 표시가 포함되지 않습니다. 붙여넣기 전 내용을 반드시 확인하세요.'));
+    '복사 텍스트에는 근거 표시가 포함되지 않습니다. 빈칸이 남아 있으면 채운 뒤 사용하세요. 붙여넣기 전 내용을 반드시 확인하세요.'));
   return frag;
 }
 

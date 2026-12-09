@@ -34,5 +34,5 @@
       "question": "구체적 언행과 지속 시간은 어떻습니까?"
     }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 술에 취하여 {offense.method} 주위를 시끄럽게 하였다."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에서 술에 취하여 {offense.method:구체적 행위 — 예: 큰 소리로 주정하여} 주위를 시끄럽게 하였다."
 }

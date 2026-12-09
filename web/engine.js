@@ -291,6 +291,110 @@ export function formatValue(schema, c, id, showSources = false) {
 }
 
 // ---------- 초안 생성 ----------
+// 문장은 입력된 사실로만 만든다. 빈 곳은 ⟦slot¦이름⟧ 표시로 남겼다가 finalize() 에서 '( 이름 )' 또는 '(        )' 로 바꾼다.
+// 조사는 ⟪을⟫ 처럼 표시해 두고 finalize() 에서 앞 글자 받침에 맞춘다.
+const BL = '⟦', BR = '⟧', JL = '⟪', JR = '⟫';
+const blankMark = (slot, label) => `${BL}${slot}¦${label}${BR}`;
+const josaMark = (j) => `${JL}${j}${JR}`;
+
+/** 빈칸 이름: 괄호·설명을 뺀 짧은 라벨 */
+export function shortLabel(schema, id) {
+  const l = schema.slotDefs[id]?.label || id;
+  return l.replace(/\(.*?\)/g, '').replace(/\s*—.*$/, '').trim();
+}
+
+const FLAGRANT = {
+  '현행범(범죄 실행 중)': '범죄를 실행하고 있는 현행범인(형사소송법 제211조 제1항)',
+  '현행범(실행 직후)': '범죄를 실행하고 난 직후의 현행범인(형사소송법 제211조 제1항)',
+  '준현행범 1호(범인으로 불리며 추적)': '범인으로 불리며 추적되고 있는 준현행범인(형사소송법 제211조 제2항 제1호)',
+  '준현행범 2호(장물·흉기 등 소지)': '장물이나 범죄에 사용되었다고 인정하기에 충분한 흉기 등을 소지하고 있는 준현행범인(형사소송법 제211조 제2항 제2호)',
+  '준현행범 3호(신체·의복의 뚜렷한 흔적)': '신체나 의복류에 증거가 될 만한 뚜렷한 흔적이 있는 준현행범인(형사소송법 제211조 제2항 제3호)',
+  '준현행범 4호(누구냐고 묻자 도망)': '누구냐고 묻자 도망하려고 한 준현행범인(형사소송법 제211조 제2항 제4호)',
+};
+
+/** 말끝을 문서체 완결 문장으로 ('~함' → '~하였다', '있음' → '있었다', '목격' → '목격하였다') */
+export function asSentence(v) {
+  let t = String(v).trim().replace(/[.。]+$/, '').trim();
+  if (!t) return t;
+  if (/다$/.test(t)) return `${t}.`;
+  if (/있음$/.test(t)) return `${t.slice(0, -2)}있었다.`;
+  if (/없음$/.test(t)) return `${t.slice(0, -2)}없었다.`;
+  if (/함$/.test(t)) return `${t.slice(0, -1)}하였다.`;
+  if (/됨$/.test(t)) return `${t.slice(0, -1)}되었다.`;
+  if (/(목격|확인|지목|발견|진술|거부|도주|도망|저항|요구|주장|인정|부인|시인|체포|제지|추적|신고|고지|이탈|위협|폭행|욕설)$/.test(t)) return `${t}하였다.`;
+  return `${t}.`;
+}
+
+/** 한 칸의 값을 문장용 글자로. 비었으면 null */
+function slotText(schema, c, id, { fmt, showSources }) {
+  const def = schema.slotDefs[id];
+  const ents = rawEntries(c.slots[id]);
+  if (!ents.length) return null;
+  const parts = ents.map((e) => {
+    const unconf = e.source === 'unconfirmed' || hasPlaceholder(e.value);
+    let t;
+    if (id === 'rights.items' && Array.isArray(e.value)) {
+      t = RIGHTS_ALL.every((x) => e.value.includes(x))
+        ? '범죄사실의 요지, 체포의 이유와 변호인을 선임할 수 있음을 말하고 변명할 기회를 준 후 진술거부권'
+        : e.value.join(', ');
+    } else if (id === 'arrest.flagrant_type' && FLAGRANT[e.value]) t = FLAGRANT[e.value];
+    else t = fmtOne(def, e.value);
+    if (fmt === 'sent') t = asSentence(t);
+    if (unconf) return blankMark(id, `확인 필요: ${String(t).replace(/[.]$/, '')}`) + (fmt === 'sent' ? '.' : '');
+    return t + (showSources ? ` 〔${SOURCE_LABELS[e.source] || e.source}〕` : '');
+  });
+  return parts.join(fmt === 'sent' ? ' ' : ', ');
+}
+
+/**
+ * 템플릿 채우기. {id} {id:빈칸이름} {id|을} {id!sent}
+ * 반환 { text, filled: 채워진 칸 수, slots: 칸 수, missingReq, missingOpt }
+ */
+function fill(tpl, schema, c, req, showSources) {
+  let filled = 0, total = 0, missingReq = 0, missingOpt = 0;
+  const text = tpl.replace(/\{([\w.]*)(?::([^}|!]+))?(?:\|([^}!]+))?(?:!(\w+))?\}/g, (m, id, label, josa, fmt) => {
+    if (!id && josa) return josaMark(josa); // {|을}: 바로 앞 글자에 맞춘 조사
+    if (!schema.slotDefs[id]) return m;
+    total++;
+    const v = slotText(schema, c, id, { fmt, showSources });
+    const j = josa ? josaMark(josa) : '';
+    if (v != null) { filled++; return v + j; }
+    if (req.has(id)) missingReq++; else missingOpt++;
+    return blankMark(id, label || shortLabel(schema, id)) + j + (fmt === 'sent' ? '.' : '');
+  });
+  return { text, filled, total, missingReq, missingOpt };
+}
+
+/**
+ * 문장 조각 하나. seg 는 문자열 또는 { text, empty, cases:[{slot, re, text}], need:[slot] }
+ * - 모든 칸이 비었고 필수가 아니면 생략, 필수면 empty 문장(없으면 빈칸 문장)
+ * - 선택 칸만 비면 그 조각 생략 (need 에 적힌 칸은 비면 조각 생략)
+ */
+function segment(seg, schema, c, req, showSources) {
+  const o = typeof seg === 'string' ? { text: seg } : seg;
+  const emptyOpt = (id) => !rawEntries(c.slots[id]).length && !req.has(id);
+  if (o.need && o.need.some(emptyOpt)) return null;
+  let tpl = o.text;
+  for (const cs of o.cases || []) {
+    if (cs.empty) { if (cs.empty.every(emptyOpt)) { tpl = cs.text; break; } continue; }
+    const v = rawEntries(c.slots[cs.slot]).map((e) => (Array.isArray(e.value) ? e.value.join(', ') : String(e.value))).join(', ');
+    const m = v && new RegExp(cs.re).exec(v);
+    if (m) { tpl = cs.text.replace(/\$(\d)/g, (_, n) => m[n] || ''); break; }
+  }
+  const r = fill(tpl, schema, c, req, showSources);
+  if (r.total && !r.filled) {
+    if (!r.missingReq) return null;
+    if (o.empty) return fill(o.empty, schema, c, req, showSources).text;
+    return r.text;
+  }
+  if (r.missingOpt && !r.missingReq && o.drop_if_optional_missing) return null;
+  if (r.missingOpt && !o.keep_optional_blank) {
+    // 선택 칸 빈칸은 지운다 (조사 포함)
+    return r.text.replace(new RegExp(`${BL}([\\w.]+)¦[^${BR}]*${BR}(?:${JL}[^${JR}]*${JR})?`, 'g'), (m, id) => (req.has(id) ? m : '')).replace(/\s{2,}/g, ' ');
+  }
+  return r.text;
+}
+
 function requiredSlotSet(results) {
   const set = new Set();
   for (const r of flatten(results)) {
@@ -301,35 +405,18 @@ function requiredSlotSet(results) {
   return set;
 }
 
-/**
- * mode 'segment': 선택 슬롯이 비면 구(segment) 전체를 생략
- * mode 'inline' : 선택 슬롯이 비면 그 자리만 비움
- * 필수 슬롯이 비면 [미확인: 라벨]
- */
-function fillTemplate(tpl, schema, c, req, mode, showSources) {
-  let drop = false;
-  const out = tpl.replace(/\{([\w.]+)\}/g, (m, id) => {
-    const def = schema.slotDefs[id];
-    if (!def) return m;
-    if (rawEntries(c.slots[id]).length) return formatValue(schema, c, id, showSources);
-    if (req.has(id)) return `[미확인: ${def.label}]`;
-    if (mode === 'segment') drop = true;
-    return '';
-  });
-  return drop ? null : tidy(out);
-}
-const tidy = (s) => s.replace(/[ \t]{2,}/g, ' ').replace(/ ([,.)])/g, '$1').trim();
+const tidy = (s) => s.replace(/[ \t]{2,}/g, ' ').replace(/ ([,.])/g, '$1').replace(/\.\./g, '.').trim();
+const joinSegs = (segs, schema, c, req, showSources) => tidy(segs.map((t) => segment(t, schema, c, req, showSources)).filter(Boolean).join(' '));
 
 function renderCrimeFacts(schema, c, ctx, results, showSources) {
   const req = requiredSlotSet(results);
   const out = schema.documents.crime_facts.output;
-  const intro = [...(out.header || []), ...(out.relation || [])]
-    .map((t) => fillTemplate(t, schema, c, req, 'segment', showSources)).filter(Boolean).join(' ');
+  const intro = joinSegs([...(out.header || []), ...(out.relation || [])], schema, c, req, showSources);
   const facts = ctx.offenses.map((o, i) => {
-    const body = fillTemplate(o.fact_template, schema, c, req, 'inline', showSources);
+    const body = joinSegs([{ text: o.fact_template, keep_optional_blank: false }], schema, c, req, showSources);
     return ctx.offenses.length > 1 ? `${i + 1}. ${o.name}\n${body}` : body;
   });
-  if (!facts.length) facts.push('[미확인: 죄명을 선택하세요]');
+  if (!facts.length) facts.push(blankMark('offense.ids', '죄명을 선택하세요'));
   return { intro, body: facts.join('\n\n') };
 }
 
@@ -345,28 +432,24 @@ export function render(schema, c, { showSources = false } = {}) {
       if (cf.intro) sections.push({ id: 'intro', title: '피의자', text: cf.intro });
       sections.push({ id: 'facts', title: '범죄사실', text: cf.body });
     } else if (d === 'arrest_report') {
-      const cfResults = itemResults('crime_facts', ctx);
-      const cf = renderCrimeFacts(schema, c, ctx, cfResults, showSources);
+      const cf = renderCrimeFacts(schema, c, ctx, itemResults('crime_facts', ctx), showSources);
       const req = requiredSlotSet(results);
-      sections.push({ id: 'offense', title: '죄명', text: ctx.offenses.map((o) => `${o.name} (${o.law.name} ${o.law.article})`).join(', ') || '[미확인: 죄명]' });
+      sections.push({ id: 'offense', title: '죄명', text: ctx.offenses.map((o) => `${o.name} (${o.law.name} ${o.law.article})`).join(', ') || blankMark('offense.ids', '죄명') });
       sections.push({ id: 'facts', title: '① 범죄사실', text: cf.body });
-      const circ = doc.output.circumstances_template.map((t) => fillTemplate(t, schema, c, req, 'segment', showSources)).filter(Boolean).join(' ');
-      sections.push({ id: 'circumstances', title: '② 체포의 경위', text: circ });
+      sections.push({ id: 'circumstances', title: '② 체포의 경위', text: joinSegs(doc.output.circumstances_template, schema, c, req, showSources) });
       const nec = doc.output.necessity;
       const facts = nec.list_slots.flatMap((id) => rawEntries(c.slots[id]).map((e) => {
         const tag = showSources ? ` 〔${SOURCE_LABELS[e.source] || e.source}〕` : '';
-        return (e.source === 'unconfirmed' || hasPlaceholder(e.value)) ? `[미확인: ${e.value}]` : e.value + tag;
+        return (e.source === 'unconfirmed' || hasPlaceholder(e.value)) ? blankMark(id, `확인 필요: ${e.value}`) : asSentence(e.value) + tag;
       }));
       const letters = '가나다라마바사아자차카타파하';
-      const necText = facts.length
-        ? `${nec.intro}\n${facts.map((f, i) => `  ${letters[i] || i + 1}. ${f}`).join('\n')}`
-        : `${nec.intro}\n  [미확인: 도망 또는 증거인멸 염려의 구체적 사실]`;
-      sections.push({ id: 'necessity', title: '③ 체포의 필요성(체포한 이유)', text: necText });
+      const list = facts.length ? facts : [blankMark(nec.list_slots[0], '도망 또는 증거인멸 염려의 구체적 사실 — 피의자가 실제로 한 행동')];
+      sections.push({ id: 'necessity', title: '③ 체포의 필요성(체포한 이유)', text: `${nec.intro}\n${list.map((f, i) => `  ${letters[i] || i + 1}. ${f}`).join('\n')}` });
     } else {
       // 일반 보고서: 섹션별 ○ 라벨: 값
       const req = requiredSlotSet(results);
       for (const sid of doc.output.sections) {
-        const sec = doc.sections.find((s) => s.id === sid);
+        const sec = doc.sections.find((x) => x.id === sid);
         const lines = [];
         for (const it of sec.items || []) {
           for (const slot of it.slots) {
@@ -377,13 +460,13 @@ export function render(schema, c, { showSources = false } = {}) {
                 lines.push(`○ ${def.label}`);
                 for (const e of ents) {
                   const tag = showSources ? ` 〔${SOURCE_LABELS[e.source] || e.source}〕` : '';
-                  lines.push(`  - ${(e.source === 'unconfirmed' || hasPlaceholder(e.value)) ? `[미확인: ${e.value}]` : fmtOne(def, e.value) + tag}`);
+                  lines.push(`  - ${(e.source === 'unconfirmed' || hasPlaceholder(e.value)) ? blankMark(slot, `확인 필요: ${e.value}`) : fmtOne(def, e.value) + tag}`);
                 }
               } else {
-                lines.push(`○ ${def.label}: ${formatValue(schema, c, slot, showSources)}`);
+                lines.push(`○ ${def.label}: ${slotText(schema, c, slot, { showSources })}`);
               }
             } else if (req.has(slot)) {
-              lines.push(`○ ${def.label}: [미확인]`);
+              lines.push(`○ ${def.label}: ${blankMark(slot, shortLabel(schema, slot))}`);
             }
           }
         }
@@ -395,7 +478,74 @@ export function render(schema, c, { showSources = false } = {}) {
   return result;
 }
 
+// ---------- 빈칸·조사 마무리 ----------
+const JOSA = { 을: ['을', '를'], 이: ['이', '가'], 은: ['은', '는'], 와: ['과', '와'], 과: ['과', '와'], 으로: ['으로', '로'], 이었다: ['이었다', '였다'], 이라고: ['이라고', '라고'], 이라는: ['이라는', '라는'], 이다: ['이다', '다'] };
+/** 받침: true / 없음: false / ㄹ받침: 'l' / 판단 불가: null */
+function batchim(text) {
+  // 끝의 따옴표·공백·〔근거〕 표시는 건너뛴다
+  let t = text;
+  for (let k = 0; k < 4; k++) t = t.replace(/[\s'"‘’“”]+$/, '').replace(/〔[^〕]*〕$/, '');
+  // 끝 괄호는 건너뛰고 앞말로 판단: 현행범인(…제1항) → 현행범인
+  for (let k = 0; k < 3 && /\)$/.test(t); k++) {
+    let depth = 0, i = t.length - 1;
+    for (; i >= 0; i--) { if (t[i] === ')') depth++; else if (t[i] === '(' && --depth === 0) break; }
+    if (i <= 0) break;
+    t = t.slice(0, i).replace(/[\s'"‘’“”]+$/, '');
+  }
+  const ch = t.slice(-1);
+  const code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) { const f = (code - 0xac00) % 28; return f === 0 ? false : f === 8 ? 'l' : true; }
+  if (/[0-9]/.test(ch)) return /[013678]$/.test(ch) ? (ch === '1' || ch === '7' || ch === '8' ? 'l' : true) : false;
+  return null;
+}
+function pickJosa(j, prev) {
+  const pair = JOSA[j];
+  if (!pair) return j;
+  const b = batchim(prev);
+  if (b === null) return `${pair[0]}(${pair[1]})`.replace(/^이\(가\)$/, '이(가)');
+  if (j === '으로') return b === true ? '으로' : '로';
+  return b ? pair[0] : pair[1];
+}
+
+/**
+ * 표시용 조각 목록. style: 'label' → '( 이름 )', 'empty' → '(        )'
+ * 반환: [{ text } | { blank: true, slot, label, text }]
+ */
+export function finalizeParts(text, style = 'label') {
+  const parts = [];
+  const re = new RegExp(`${BL}([^¦]*)¦([^${BR}]*)${BR}|${JL}([^${JR}]*)${JR}`, 'g');
+  let last = 0, m, prevText = '', prevBlankLabel = null;
+  const push = (t) => { if (!t) return; parts.push({ text: t }); prevText += t; prevBlankLabel = null; };
+  while ((m = re.exec(text))) {
+    push(text.slice(last, m.index));
+    if (m[1] !== undefined) {
+      const isCheck = m[2].startsWith('확인 필요');
+      const shown = style === 'empty' && !isCheck ? '(          )' : `( ${m[2]} )`;
+      parts.push({ blank: true, slot: m[1], label: m[2], text: shown });
+      prevText += shown; prevBlankLabel = style === 'empty' && !isCheck ? '' : m[2];
+    } else {
+      const j = prevBlankLabel != null && /^이(다|었다|라고|라는)$/.test(m[3]) ? m[3] // 빈칸 뒤: ( … )이다
+        : prevBlankLabel === '' ? pickJosa(m[3], '?') : pickJosa(m[3], prevBlankLabel != null ? prevBlankLabel : prevText);
+      parts.push({ text: j }); prevText += j; prevBlankLabel = null;
+    }
+    last = re.lastIndex;
+  }
+  push(text.slice(last));
+  // 이웃한 글자 조각 합치기
+  const out = [];
+  for (const p of parts) { if (!p.blank && out.length && !out[out.length - 1].blank) out[out.length - 1].text += p.text; else out.push({ ...p }); }
+  return out;
+}
+export const finalize = (text, style = 'label') => finalizeParts(text, style).map((p) => p.text).join('');
+/** 빈칸 목록 (중복 칸은 한 번) */
+export function blanksOf(text) {
+  const re = new RegExp(`${BL}([^¦]*)¦([^${BR}]*)${BR}`, 'g');
+  const seen = new Map(); let m;
+  while ((m = re.exec(text))) if (!seen.has(m[1] + m[2])) seen.set(m[1] + m[2], { slot: m[1], label: m[2] });
+  return [...seen.values()];
+}
+
 /** 복사용 전체 텍스트 */
-export function toPlainText(rendered) {
-  return rendered.sections.map((s) => `[${s.title}]\n${s.text}`).join('\n\n');
+export function toPlainText(rendered, style = 'label') {
+  return rendered.sections.map((sec) => `[${sec.title}]\n${finalize(sec.text, style)}`).join('\n\n');
 }

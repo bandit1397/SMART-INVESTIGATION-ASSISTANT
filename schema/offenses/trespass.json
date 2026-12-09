@@ -40,5 +40,5 @@
       "question": "거주자가 출입을 허락한 사실이 없는지 확인했습니까?"
     }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에 이르러 {offense.method} 피해자 {victim.name}의 주거에 침입하였다."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에 이르러 {offense.method:침입 방법 — 예: 잠긴 문을 열고 들어가} 피해자 {victim.name:피해자 성명}의 주거에 침입하였다."
 }

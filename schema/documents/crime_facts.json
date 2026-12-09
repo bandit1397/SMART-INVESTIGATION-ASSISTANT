@@ -95,10 +95,38 @@
   ],
   "output": {
     "header": [
-      "피의자 {suspect.name}은(는) {suspect.birth}생으로 {suspect.occupation}이다."
+      {
+        "text": "피의자 {suspect.name:피의자 성명}{|은} {suspect.birth:생년월일}생으로 {suspect.occupation:직업}{|이다}.",
+        "cases": [
+          {
+            "empty": [
+              "suspect.birth",
+              "suspect.occupation"
+            ],
+            "text": "피의자의 성명은 {suspect.name:피의자 성명}{|이다}."
+          },
+          {
+            "empty": [
+              "suspect.birth"
+            ],
+            "text": "피의자 {suspect.name:피의자 성명}{|은} {suspect.occupation:직업}{|이다}."
+          },
+          {
+            "empty": [
+              "suspect.occupation"
+            ],
+            "text": "피의자 {suspect.name:피의자 성명}{|은} {suspect.birth:생년월일}생이다."
+          }
+        ]
+      }
     ],
     "relation": [
-      "피의자는 피해자 {victim.name}와(과) {suspect.relation_to_victim} 관계이다."
+      {
+        "text": "피의자는 피해자 {victim.name:피해자 성명}{|와} {suspect.relation_to_victim:관계} 관계이다.",
+        "need": [
+          "suspect.relation_to_victim"
+        ]
+      }
     ],
     "body": "for_each_offense:fact_template",
     "missing_render": "[미확인: {label}]"

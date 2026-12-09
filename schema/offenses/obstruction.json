@@ -39,5 +39,5 @@
       "question": "그로 인해 업무가 어떻게 방해되었습니까? (예: 약 30분간 손님 응대 불가, 손님 2명 퇴장)"
     }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} {offense.method} 위력으로써 피해자 {victim.name}의 {offense.target}를 방해하였다."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에서 {offense.motive} {offense.method:위력 행사 내용 — 예: 욕설하며 물건을 던지는 등} 위력으로써 피해자 {victim.name:피해자 성명}의 {offense.target:업무 내용}{|을} 방해하였다."
 }

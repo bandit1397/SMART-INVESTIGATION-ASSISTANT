@@ -190,3 +190,7 @@ details.group > .body { padding: 0 14px 10px; }
 .vm-level { height: 100%; width: 0; background: var(--ok); transition: width .05s; }
 .vm-heard { font-size: 15px; margin-top: 10px; min-height: 22px; }
 .vm-saved { font-size: 14px; color: var(--ok); margin-top: 6px; min-height: 20px; }
+
+/* 초안 빈칸 */
+.draft .blank { background: rgba(255,181,71,.18); color: #ffd28a; border-bottom: 1px dashed var(--warn); border-radius: 4px; padding: 0 2px; cursor: pointer; }
+.draft .blank.check { background: rgba(255,93,93,.18); color: #ffb3b3; border-bottom-color: var(--block); }

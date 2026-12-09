@@ -53,5 +53,5 @@
       "slot": "offense.weapon"
     }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} 피해자 {victim.name}에게 {offense.method} 피해자에게 {victim.injury}의 상해를 가하였다."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에서 {offense.motive} 피해자 {victim.name:피해자 성명}에게 {offense.method:범행 방법 — 예: 주먹으로 얼굴을 2회 때려} 피해자에게 {victim.injury:상해 부위·정도}의 상해를 가하였다."
 }

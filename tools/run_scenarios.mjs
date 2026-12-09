@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSchema, evaluate, render, toPlainText } from '../web/engine.js';
+import { loadSchema, evaluate, render, toPlainText, blanksOf } from '../web/engine.js';
 import { classifyNarrative, classifyAnswer } from '../web/classify.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,11 +57,25 @@ for (const name of schema.index.scenarios) {
   }
   const drafts = render(schema, c);
   const allMissingEmpty = Object.values(sc.expected.missing).every((l) => l.length === 0);
-  if (allMissingEmpty) {
-    for (const [doc, r] of Object.entries(drafts)) {
-      const t = toPlainText(r);
-      if (t.includes('[미확인')) errs.push(`render.${doc}: 필수항목이 모두 채워졌는데 [미확인] 표시가 있음`);
-    }
+  for (const [doc, r] of Object.entries(drafts)) {
+    const raw = r.sections.map((x) => x.text).join(' ');
+    const t = toPlainText(r);
+    // 완성 문장 검사: 빈칸이 있어도 문장이 깨지지 않아야 한다
+    const bad = [
+      [/이\(가\)|을\(를\)|은\(는\)|와\(과\)/, '조사가 (가)·(를) 꼴로 남음'],
+      [/[⟪⟫⟦⟧]/, '내부 표시가 남음'],
+      [/\[미확인/, '[미확인] 표시가 남음'],
+      [/\.\s*\./, '마침표 중복'],
+      [/\S {2,}\S/, '공백 중복'],
+      [/피해자 피해자|피의자 피의자/, '낱말 중복'],
+      [/\(\s*\)/, '이름 없는 빈칸'],
+      [/(?:으로|에서|에게|하여)\.(?:\s|$)/, '끝나지 않은 문장'],
+    ];
+    for (const [re, why] of bad) if (re.test(t)) errs.push(`render.${doc}: ${why} — …${(t.match(new RegExp(`.{0,25}${re.source}.{0,15}`)) || [''])[0]}…`);
+    if (allMissingEmpty && blanksOf(raw).length) errs.push(`render.${doc}: 필수항목이 모두 채워졌는데 빈칸 ${blanksOf(raw).map((b) => b.label).join(', ')}`);
+    for (const want of sc.expected.render_contains?.[doc] || []) if (!t.includes(want)) errs.push(`render.${doc}: 문장 없음 "${want}"`);
+    const emptyStyle = toPlainText(r, 'empty');
+    if (/[⟪⟫⟦⟧]|\( [^ 확]/.test(emptyStyle.replace(/\(\s*확인 필요[^)]*\)/g, ''))) errs.push(`render.${doc}: 빈 괄호 모양 변환 실패`);
   }
   const ok = errs.length === 0;
   if (!ok) failed++;

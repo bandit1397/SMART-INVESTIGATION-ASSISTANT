@@ -205,6 +205,11 @@
       "absent": [
         "suspect.name"
       ]
+    },
+    "render_contains": {
+      "arrest_report": [
+        "이웃 주민 강가명이 피의자를 현행범인으로 체포하였고, ( 인도받은 시각 )경 경찰관이 피의자를 인도받았다."
+      ]
     }
   }
 }
