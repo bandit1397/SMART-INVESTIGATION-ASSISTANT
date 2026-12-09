@@ -136,3 +136,17 @@ scenarios/                  가상 사건 시나리오 (1단계 인수 테스트
 | S05 | 주거침입, 이웃 주민이 체포 | 인도 일시 누락, 관찰란 진술 혼입, 신원확인 |
 
 > 모든 시나리오는 가상이다. 인명은 '○가명', 주소는 '가상시 가상구'를 쓴다.
+
+## 7. 규칙 기반 분류기 (`web/classify.js`)
+
+AI 없이 휴대폰에서 동작한다. 출력은 **후보**이며 저장은 경찰관이 확인한 뒤에만 한다.
+
+| 함수 | 용도 |
+|---|---|
+| `classifyNarrative(text, {now, anchor})` | 한 번에 말하기 → 후보 목록 `{id, value, source, sentence, confidence: 'high'|'check', why, conflict}` |
+| `classifyAnswer(text, slotIds, {now, anchor, slotDefs, known})` | 질문 답변 → `{primary: 질문한 칸 후보, others: 다른 칸 후보}`. 지금 묻는 칸이 우선 |
+
+- **시각 해석**: '오전·새벽·밤·어젯밤' 등을 반영합니다. 앞 사건 시각(anchor) 뒤로 가장 가까운 시각을 고르고, 애매하면 `check` 로 둡니다. 'N분'만 말하면 앞 시각과 같은 시(時)로 보고, 'N분 뒤'는 앞 시각에 더합니다.
+- **시각의 항목 배정**: 시각 뒤에 가장 먼저 나오는 핵심어(지령·도착·체포·고지·신고)로 정합니다. 범행 행위어는 다른 핵심어가 없을 때만 씁니다.
+- **문장 분할**: 음성 인식 결과에는 마침표가 없으므로 '~했어', '~었고' 같은 어미에서도 자릅니다.
+- **시험**: `scenarios/*.json` 의 `expected.classify`(말한 내용, 실제 음성 인식 결과 `narrative_asr`)와 `scenarios/answers.json`(질문별 답변 10건)으로 검증합니다.

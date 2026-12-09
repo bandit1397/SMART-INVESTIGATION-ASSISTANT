@@ -223,6 +223,20 @@
     "rule_questions": [
       "rule:A03_TIME_GAP",
       "rule:A07_NECESSITY_BOILERPLATE"
-    ]
+    ],
+    "classify": {
+      "now": "2026-12-09T03:00",
+      "has": {
+        "report.received_at": "2026-12-09T01:12",
+        "report.arrived_at": "2026-12-09T01:25",
+        "arrest.arrested_at": "2026-12-09T02:30",
+        "arrest.resistance": "저항 없음",
+        "victim.injury": "~코피",
+        "arrest.place": "~편의점 앞"
+      },
+      "absent": [
+        "arrest.flight_risk_facts"
+      ]
+    }
   }
 }

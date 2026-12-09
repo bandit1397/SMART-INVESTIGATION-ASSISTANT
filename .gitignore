@@ -10,3 +10,5 @@ uploads/
 *.wav
 *.mp3
 *.m4a
+.tmp/
+.models/

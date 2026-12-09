@@ -162,3 +162,23 @@ details.group > .body { padding: 0 14px 10px; }
 .card.q-warn { border-color: var(--warn); }
 .card.q-opt { border-color: var(--line); }
 .q-actions .btn:not(.primary) { font-size: 14px; }
+
+/* 음성·분류 */
+.btn.mic { background: #1d3557; border-color: var(--accent); color: var(--text); min-width: 160px; }
+.btn.mic.rec { background: var(--block); border-color: var(--block); color: #fff; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .75; } }
+.card.speak { border-style: dashed; }
+.card.hl.speak { border-style: solid; }
+.quote { font-size: 12px; color: var(--muted); margin-top: 4px; font-style: italic; }
+.stage-h { font-size: 12px; font-weight: 800; color: var(--accent); margin: 12px 0 4px; }
+.cand { display: block; background: #0d1828; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.cand.sure { border-color: rgba(60,207,142,.5); }
+.cand-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.cand-head input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+.cand-dot { color: var(--ok); }
+.cand:not(.sure) .cand-dot { color: var(--warn); }
+.cand-label { font-weight: 700; }
+.cand-why { font-size: 11px; color: var(--warn); border: 1px solid rgba(255,181,71,.5); border-radius: 6px; padding: 0 5px; }
+.cand-why.red { color: var(--block); border-color: rgba(255,93,93,.5); }
+.cand-old { font-size: 12px; color: var(--warn); margin-top: 4px; }
+.cand-val { font-size: 14px; padding: 6px 0; }

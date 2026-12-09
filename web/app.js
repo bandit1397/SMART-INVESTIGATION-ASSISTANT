@@ -1,5 +1,6 @@
 // SIS 현장 수사서류 — 1단계 PWA (AI 없이 오프라인 동작)
 import { loadSchema, evaluate, render, toPlainText, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
+import { classifyNarrative, classifyAnswer } from './classify.js';
 
 const SCHEMA_BASE = '../schema/';
 const SCENARIO_BASE = '../scenarios/';
@@ -25,6 +26,11 @@ let showSources = true;
 let relatedOnly = true;
 let newDocs = new Set(['crime_facts', 'arrest_report', 'dispatch_report']);
 let newOffenses = new Set();
+let asr = { ok: false, checked: false };   // 음성 인식 서버 상태
+let speakOpen = false;                     // 한 번에 말하기 패널
+let speakText = '';
+let speakCands = null;                     // 분류 후보 (확인 대기)
+let answerOthers = null;                   // 질문 답변 속 다른 항목 후보
 
 // ---------- DOM 도우미 ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -162,7 +168,7 @@ function slotEditor(id, { missing = false, observedOnly = false } = {}) {
         list.forEach((e, i) => {
           const unconf = e.source === 'unconfirmed' || String(e.value).includes(PLACEHOLDER);
           out.push(h('div', { class: 'list-item' },
-            h('div', { class: 'txt' }, e.value,
+            h('div', { class: 'txt' }, e.value, e.quote ? h('div', { class: 'quote' }, `🗣 “${e.quote}”`) : null,
               h('div', { class: 'tag' + (unconf ? ' tag-unconf' : '') },
                 `〔${SOURCE_LABELS[e.source] || e.source}〕`, String(e.value).includes(PLACEHOLDER) ? ' 빈칸(____)을 채우세요' : '')),
             h('button', { class: 'x', type: 'button', 'aria-label': '삭제', onclick: () => {
@@ -183,6 +189,7 @@ function slotEditor(id, { missing = false, observedOnly = false } = {}) {
         out.push(ta, srcCtl());
       }
     }
+    if (single?.quote) out.push(h('div', { class: 'quote' }, `🗣 원문: “${single.quote}”`));
     return out;
   }
   wrap.replaceChildren(...build());
@@ -326,6 +333,9 @@ function viewAsk() {
     focusKey = null;
   }
   const frag = h('div');
+  frag.append(speakCard());
+  if (speakOpen) return frag;
+  if (answerOthers) frag.append(othersCard());
   const counts = (list) => ({
     must: list.filter((q) => q.kind === 'required' || q.kind === 'block').length,
     review: list.filter((q) => q.kind === 'warn').length,
@@ -365,6 +375,9 @@ function viewAsk() {
   const body = h('div');
   for (const s of q.slots) body.append(slotEditor(s, { missing: q.kind === 'required' && !isFilled(c, s), observedOnly: s === 'scene.observations' }));
   card.append(body);
+  card.append(asr.ok
+    ? h('div', { class: 'row', style: 'margin-top:10px' }, micButton((text) => onAnswer(q, text), '🎤 말로 답하기'))
+    : h('div', { class: 'muted', style: 'margin-top:8px' }, asr.checked ? '음성 인식 서버에 연결되지 않아 🎤를 쓸 수 없습니다. 직접 입력하세요.' : ''));
 
   const stillOpen = (r) => r.queue.some((x) => x.key === q.key);
   card.append(h('div', { class: 'q-actions' },
@@ -555,8 +568,217 @@ async function main() {
   loadStore();
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
   go(cur() ? 'ask' : 'home');
+  checkAsr();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }
 main();
+
+// ---------- 음성 (3단계) ----------
+async function checkAsr() {
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store' });
+    const j = await r.json();
+    asr = { ok: !!j.whisper?.ok, checked: true };
+  } catch { asr = { ok: false, checked: true }; }
+  if (view === 'ask') renderView();
+}
+
+async function transcribeBlob(blob) {
+  const r = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+  let j = {};
+  try { j = await r.json(); } catch { /* 빈 응답 */ }
+  if (!r.ok) throw new Error(j.error || `서버 오류 ${r.status}`);
+  return j;
+}
+
+/** 누르면 녹음 시작, 다시 누르면 정지 → 서버에서 글자로 변환 → onText(text). 최대 5분 */
+function micButton(onText, label = '🎤 말하기') {
+  let rec = null, stream = null, chunks = [], t0 = 0, timer = null;
+  const btn = h('button', { class: 'btn mic', type: 'button' }, label);
+  btn.addEventListener('click', async () => {
+    if (btn.dataset.busy) return;
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      toast('이 브라우저에서는 녹음할 수 없습니다 (https 주소로 접속하세요)');
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch { toast('마이크 권한을 허용해 주세요'); return; }
+    chunks = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove('rec');
+      btn.dataset.busy = '1';
+      btn.textContent = '⏳ 글자로 바꾸는 중…';
+      try {
+        const r = await transcribeBlob(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+        if (!r.text) toast('말소리를 찾지 못했습니다. 다시 말해 주세요');
+        else onText(r.text, r);
+      } catch (e) { toast(`음성 인식 실패: ${e.message}`); }
+      finally { delete btn.dataset.busy; btn.textContent = label; }
+    };
+    rec.start(1000);
+    t0 = Date.now();
+    btn.classList.add('rec');
+    const tick = () => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      btn.textContent = `■ 정지 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      if (sec >= 300 && rec.state === 'recording') rec.stop();
+    };
+    tick();
+    timer = setInterval(tick, 500);
+  });
+  return btn;
+}
+
+/** 사건에 입력된 가장 늦은 시각 (질문 답변의 오전·오후 판단 기준) */
+function latestTime(c) {
+  let best = null;
+  for (const [id, v] of Object.entries(c.slots)) {
+    if (schema.slotDefs[id]?.type !== 'datetime') continue;
+    const t = new Date(v?.value);
+    if (!isNaN(t) && (!best || t > best)) best = t;
+  }
+  return best;
+}
+
+/** 확인된 후보를 사건에 저장 (원문 문장 함께 보관) */
+function applyCandidates(list, transcript) {
+  const c = cur();
+  if (transcript) c.transcripts = [...(c.transcripts || []), { at: Date.now(), text: transcript }].slice(-20);
+  let n = 0;
+  for (const cand of list) {
+    const def = schema.slotDefs[cand.id];
+    if (!def) continue;
+    const entry = { value: cand.value, source: cand.source || defaultSource(cand.id), ...(cand.sentence ? { quote: cand.sentence } : {}) };
+    if (def.type === 'list:text') {
+      const listV = Array.isArray(c.slots[cand.id]) ? c.slots[cand.id] : [];
+      if (listV.some((e) => e.value === entry.value)) continue;
+      c.slots[cand.id] = [...listV, entry];
+    } else {
+      c.slots[cand.id] = entry;
+    }
+    n++;
+  }
+  touch();
+  return n;
+}
+
+function onAnswer(q, text) {
+  const c = cur();
+  const known = { 'arrest.arrested_at': valueOf(c, 'arrest.arrested_at'), 'arrest.place': valueOf(c, 'arrest.place') };
+  const r = classifyAnswer(text, q.slots, { now: new Date(), anchor: latestTime(c), slotDefs: schema.slotDefs, known });
+  const prim = r.primary.map((p) => ({ ...p, source: p.source || (q.observed_only ? 'observed' : defaultSource(p.id)), sentence: text }));
+  const n = prim.length ? applyCandidates(prim, text) : 0;
+  answerOthers = r.others.length ? { cands: r.others, text } : null;
+  toast(n ? '답변을 넣었습니다. 내용을 확인하세요' : '이 질문의 답을 찾지 못했습니다. 직접 고쳐 주세요');
+  if (!n) c.transcripts = [...(c.transcripts || []), { at: Date.now(), text }].slice(-20);
+  renderView();
+  // 찾지 못했으면 인식된 말을 첫 글자 칸에 넣어 고치게 한다
+  if (!n) {
+    const ta = $('#view .card.hl textarea');
+    if (ta) { ta.value = text; ta.dataset.dirty = '1'; ta.focus(); }
+  }
+}
+
+function speakCard() {
+  if (!speakOpen) {
+    return h('div', { class: 'card speak' }, h('div', { class: 'row' },
+      h('div', { style: 'flex:1;min-width:0' },
+        h('div', { style: 'font-weight:800' }, '🗣 한 번에 말하기'),
+        h('div', { class: 'muted' }, '신고 → 도착 → 현장 → 진술 → 체포 → 고지 → 조치 순서로 말하면 항목을 찾아 드립니다')),
+      h('button', { class: 'btn primary small', onclick: () => { speakOpen = true; renderView(); } }, '열기')));
+  }
+  const card = h('div', { class: 'card hl speak' });
+  if (speakCands) {
+    card.append(h('div', { style: 'font-weight:800;font-size:17px;margin-bottom:4px' }, '찾은 항목 확인'),
+      h('div', { class: 'muted', style: 'margin-bottom:8px' }, '● 확실 / ○ 확인 필요. 체크한 항목만 저장됩니다. 값을 눌러 고칠 수 있습니다.'));
+    card.append(candidateReview(speakCands, speakText, () => { speakCands = null; speakOpen = false; speakText = ''; renderView(); },
+      () => { speakCands = null; renderView(); }));
+    return card;
+  }
+  const ta = h('textarea', { rows: 6, placeholder: '🎤 녹음하거나 직접 입력하세요.\n예) 오전 5시 20분 술집 폭행 신고 받고 출동했어. 5시 28분 도착하니 피해자가 얼굴을 맞았다고 진술했고…',
+    value: speakText, oninput: (e) => { speakText = e.target.value; } });
+  card.append(
+    h('div', { style: 'font-weight:800;font-size:17px;margin-bottom:6px' }, '🗣 한 번에 말하기'),
+    h('div', { class: 'muted', style: 'margin-bottom:8px' }, '말한 내용은 자동 저장되지 않습니다. 찾은 항목을 확인한 뒤 저장합니다.'),
+    asr.ok ? h('div', { class: 'row', style: 'margin-bottom:8px' }, micButton((text) => { speakText = (speakText ? `${speakText}\n` : '') + text; renderView(); }, '🎤 녹음 시작'))
+      : h('div', { class: 'muted', style: 'margin-bottom:8px' }, asr.checked ? '음성 인식 서버에 연결되지 않았습니다. 직접 입력해도 분류됩니다.' : ''),
+    ta,
+    h('div', { class: 'q-actions' },
+      h('button', { class: 'btn', onclick: () => { speakOpen = false; renderView(); } }, '닫기'),
+      h('button', { class: 'btn primary', onclick: () => {
+        speakText = ta.value.trim();
+        if (!speakText) return toast('내용을 말하거나 입력하세요');
+        const cands = classifyNarrative(speakText, { now: new Date() });
+        if (!cands.filter((x) => x.id !== '_note').length) return toast('찾은 항목이 없습니다. 시각·장소·누가 무엇을 했는지 말해 주세요');
+        speakCands = cands;
+        renderView();
+      } }, '항목 찾기 →')));
+  return card;
+}
+
+function othersCard() {
+  const card = h('div', { class: 'card speak' },
+    h('div', { style: 'font-weight:800' }, '방금 답변에서 다른 항목도 찾았습니다'),
+    h('div', { class: 'muted', style: 'margin-bottom:6px' }, '저장할 항목만 체크하세요.'));
+  card.append(candidateReview(answerOthers.cands, answerOthers.text, () => { answerOthers = null; renderView(); }, () => { answerOthers = null; renderView(); }, true));
+  return card;
+}
+
+/** 분류 후보 확인 목록. 체크한 후보만 저장 */
+function candidateReview(cands, transcript, onSaved, onCancel, compact = false) {
+  const c = cur();
+  const notes = cands.filter((x) => x.id === '_note');
+  const list = cands.filter((x) => x.id !== '_note' && schema.slotDefs[x.id])
+    .map((x, i) => ({ ...x, _i: i }))
+    .sort((a, b) => (schema.slotOrder[a.id] ?? 1e6) - (schema.slotOrder[b.id] ?? 1e6) || a._i - b._i);
+  const state = list.map((x) => {
+    const def = schema.slotDefs[x.id];
+    const existing = isFilled(c, x.id) && def.type !== 'list:text';
+    return { cand: x, on: x.confidence === 'high' && !existing && !x.conflict, value: x.value, source: x.source };
+  });
+  const wrap = h('div');
+  for (const n of notes) wrap.append(h('div', { class: 'rule warn', style: 'margin-bottom:8px' }, n.value));
+  let lastStage = '';
+  state.forEach((st) => {
+    const x = st.cand;
+    const def = schema.slotDefs[x.id];
+    const stage = schema.slotStage[x.id] || '기타';
+    if (stage !== lastStage && !compact) { wrap.append(h('div', { class: 'stage-h' }, stage)); lastStage = stage; }
+    const cb = h('input', { type: 'checkbox', checked: st.on ? true : null, onchange: (e) => { st.on = e.target.checked; updateCount(); } });
+    let valEl;
+    if (def.type === 'datetime') valEl = h('input', { type: 'datetime-local', value: x.value, onchange: (e) => { st.value = e.target.value; } });
+    else if (def.type === 'enum') valEl = h('select', { onchange: (e) => { st.value = e.target.value; } }, def.options.map((o) => h('option', { value: o, selected: o === x.value ? true : null }, o)));
+    else if (def.type === 'list:enum') valEl = h('div', { class: 'cand-val' }, (x.value || []).join(', '));
+    else valEl = h('textarea', { rows: 2, value: x.value, oninput: (e) => { st.value = e.target.value; } });
+    const cur0 = isFilled(c, x.id) ? valueOf(c, x.id) : null;
+    wrap.append(h('label', { class: 'cand' + (x.confidence === 'high' ? ' sure' : '') },
+      h('div', { class: 'cand-head' }, cb, h('span', { class: 'cand-dot' }, x.confidence === 'high' ? '●' : '○'),
+        h('span', { class: 'cand-label' }, def.label), x.why ? h('span', { class: 'cand-why' }, x.why) : null, x.conflict ? h('span', { class: 'cand-why red' }, '값이 여러 개') : null),
+      valEl,
+      sourceSelect(st.source, (s) => { st.source = s; }),
+      cur0 != null && def.type !== 'list:text' ? h('div', { class: 'cand-old' }, `현재 저장값: ${Array.isArray(cur0) ? cur0.join(', ') : cur0} → 체크하면 바뀝니다`) : null,
+      x.sentence ? h('div', { class: 'quote' }, `🗣 “${x.sentence}”`) : null));
+  });
+  const saveBtn = h('button', { class: 'btn primary', onclick: () => {
+    const chosen = state.filter((s) => s.on).map((s) => ({ ...s.cand, value: s.value, source: s.source }));
+    if (!chosen.length) return toast('저장할 항목을 체크하세요');
+    const n = applyCandidates(chosen, transcript);
+    toast(`${n}개 항목을 저장했습니다`);
+    onSaved();
+  } });
+  const updateCount = () => { saveBtn.textContent = `선택한 ${state.filter((s) => s.on).length}개 저장`; };
+  updateCount();
+  wrap.append(h('div', { class: 'q-actions' },
+    h('button', { class: 'btn', onclick: onCancel }, compact ? '저장 안 함' : '← 다시 말하기'),
+    h('button', { class: 'btn small', onclick: () => { state.forEach((s) => { s.on = true; }); wrap.querySelectorAll('.cand input[type=checkbox]').forEach((el) => { el.checked = true; }); updateCount(); } }, '모두'),
+    saveBtn));
+  return wrap;
+}

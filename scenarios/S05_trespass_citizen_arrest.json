@@ -191,6 +191,20 @@
     "rule_questions": [
       "rule:C02_OBSERVED_ONLY",
       "rule:C06_ID_BY_STATEMENT"
-    ]
+    ],
+    "classify": {
+      "now": "2026-12-09T21:40",
+      "has": {
+        "report.received_at": "2026-12-09T21:10",
+        "report.arrived_at": "2026-12-09T21:18",
+        "arrest.handover_at": "2026-12-09T21:18",
+        "arrest.arrester": "사인(일반인)",
+        "suspect.identified_by": "본인 진술",
+        "statements.victim": "~서랍"
+      },
+      "absent": [
+        "suspect.name"
+      ]
+    }
   }
 }

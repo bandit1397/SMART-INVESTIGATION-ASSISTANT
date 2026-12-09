@@ -164,6 +164,16 @@
     "rule_questions": [
       "rule:A01_MINOR_214_FIXED"
     ],
-    "queue_first": "rule:A01_MINOR_214_FIXED"
+    "queue_first": "rule:A01_MINOR_214_FIXED",
+    "classify": {
+      "now": "2026-12-09T22:40",
+      "has": {
+        "report.received_at": "2026-12-09T22:00",
+        "report.arrived_at": "2026-12-09T22:15",
+        "suspect.identified_by": "신분증",
+        "arrest.arrested_at": "2026-12-09T22:25"
+      },
+      "absent": []
+    }
   }
 }

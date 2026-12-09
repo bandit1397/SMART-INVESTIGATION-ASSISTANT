@@ -1,7 +1,12 @@
-"""SIS 1단계 개발용 정적 서버 (표준 라이브러리만 사용).
+r"""SIS 개발용 서버 (표준 라이브러리 + 음성 인식).
 
-    python server.py              # http://127.0.0.1:8080  (PC에서 확인)
+    .venv/Scripts/python server.py   # 음성 인식 포함 (faster-whisper 가 설치된 가상환경)
+    python server.py                  # 음성 인식 없이 화면만
     python server.py --port 9000
+
+API
+    GET  /api/health       서버·음성 인식 상태
+    POST /api/transcribe   녹음 파일(본문 그대로) → {"text": ...}. 녹음은 변환 직후 삭제한다.
 
 스마트폰 접속(HTTPS, 권장):
     tailscale serve --bg 8080     # https://<PC이름>.<tailnet>.ts.net 으로 접속
@@ -9,9 +14,16 @@
 """
 import argparse
 import http.server
+import json
+import os
 import pathlib
+import tempfile
+import threading
 
 ROOT = pathlib.Path(__file__).resolve().parent
+TMP = ROOT / ".tmp"
+MAX_AUDIO = 25 * 1024 * 1024  # 25MB (약 20분 분량 opus)
+_asr_lock = threading.Lock()   # 음성 인식은 한 번에 하나씩 (메모리 8GB PC)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -30,6 +42,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def do_GET(self):
+        if self.path == "/api/health":
+            return self._health()
         if self.path in ("/", "/index.html"):
             self.send_response(302)
             self.send_header("Location", "/web/")
@@ -41,6 +55,53 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         super().do_GET()
+
+    # ---------------- API
+    def _json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        if self.path != "/api/transcribe":
+            self.send_error(404)
+            return
+        try:
+            import sis_ai
+        except Exception as e:  # noqa: BLE001
+            return self._json(503, {"error": f"AI 모듈을 불러오지 못했습니다: {e}"})
+        if not sis_ai.whisper_status()["ok"]:
+            return self._json(503, {"error": "음성 인식(faster-whisper)이 설치되지 않았습니다. .venv 의 python 으로 서버를 실행하세요."})
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_AUDIO:
+            return self._json(413, {"error": "녹음 파일이 비었거나 너무 큽니다."})
+        data = self.rfile.read(n)
+        TMP.mkdir(exist_ok=True)
+        fd, path = tempfile.mkstemp(prefix="rec_", suffix=".audio", dir=TMP)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            with _asr_lock:
+                res = sis_ai.transcribe(path)
+            return self._json(200, res)
+        except Exception as e:  # noqa: BLE001
+            return self._json(500, {"error": f"음성 인식 실패: {e}"})
+        finally:
+            try:
+                os.remove(path)  # 녹음 원본은 남기지 않는다
+            except OSError:
+                pass
+
+    def _health(self):
+        try:
+            import sis_ai
+            w = sis_ai.whisper_status()
+        except Exception as e:  # noqa: BLE001
+            w = {"ok": False, "error": str(e)}
+        return self._json(200, {"ok": True, "whisper": w})
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
@@ -55,6 +116,15 @@ def main():
     a = ap.parse_args()
     srv = http.server.ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"SIS 서버: http://{a.host}:{a.port}/web/  (종료: Ctrl+C)")
+    try:
+        import sis_ai
+        if sis_ai.whisper_status()["ok"]:
+            print(f"음성 인식: Whisper {sis_ai.WHISPER_MODEL} ({sis_ai.WHISPER_DEVICE}) — 미리 불러오는 중...")
+            threading.Thread(target=sis_ai._get_whisper, daemon=True).start()
+        else:
+            print("음성 인식: 사용 안 함 (faster-whisper 미설치 — .venv/Scripts/python server.py 로 실행)")
+    except Exception as e:  # noqa: BLE001
+        print(f"음성 인식: 사용 안 함 ({e})")
     srv.serve_forever()
 
 

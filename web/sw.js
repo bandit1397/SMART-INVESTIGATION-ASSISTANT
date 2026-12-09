@@ -1,6 +1,6 @@
 // 오프라인 캐시 (NFR-02). 캐시를 먼저 보여주고 백그라운드에서 갱신한다.
-const CACHE = 'sis-v0.2.0';
-const CORE = ['./', 'index.html', 'app.js', 'engine.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', '../schema/index.json'];
+const CACHE = 'sis-v0.3.0';
+const CORE = ['./', 'index.html', 'app.js', 'engine.js', 'classify.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', '../schema/index.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -26,7 +26,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return; // API 는 캐시하지 않음
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: true });

@@ -80,6 +80,18 @@
       "현장 도착 시각은 언제입니까?",
       "도착 당시 현장은 어떤 상황이었습니까? (직접 본 것 위주)"
     ],
-    "rule_questions": []
+    "rule_questions": [],
+    "classify": {
+      "now": "2026-12-09T06:00",
+      "has": {
+        "report.received_at": "2026-12-09T05:20",
+        "report.content": "~폭행",
+        "statements.victim": "~얼굴을 맞았다",
+        "statements.witness": "~폭행 장면"
+      },
+      "absent": [
+        "scene.on_arrival"
+      ]
+    }
   }
 }

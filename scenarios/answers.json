@@ -1,0 +1,121 @@
+{
+  "$comment": "질문별 음성 답변 분류 테스트. 기준 시각 now, 앞 사건 시각 anchor, 이미 저장된 값 known.",
+  "now": "2026-12-09T06:10",
+  "anchor": "2026-12-09T05:28",
+  "known": {
+    "arrest.arrested_at": "2026-12-09T05:40",
+    "arrest.place": "술집 앞"
+  },
+  "cases": [
+    {
+      "slots": [
+        "arrest.arrested_at",
+        "arrest.place"
+      ],
+      "text": "5시 40분에 술집 앞에서 체포했고 저항은 없었어",
+      "primary": {
+        "arrest.arrested_at": "2026-12-09T05:40",
+        "arrest.place": "술집 앞"
+      },
+      "others": {
+        "arrest.resistance": "저항 없음"
+      }
+    },
+    {
+      "slots": [
+        "arrest.arrester"
+      ],
+      "text": "제가 직접 체포했습니다",
+      "primary": {
+        "arrest.arrester": "경찰관"
+      }
+    },
+    {
+      "slots": [
+        "arrest.arrester"
+      ],
+      "text": "옆집 주민이 붙잡아서 넘겨줬어",
+      "primary": {
+        "arrest.arrester": "사인(일반인)"
+      }
+    },
+    {
+      "slots": [
+        "rights.notified_at",
+        "rights.notified_place",
+        "rights.notified_by",
+        "rights.items"
+      ],
+      "text": "체포하면서 바로 미란다 원칙 다 고지했어",
+      "primary": {
+        "rights.notified_at": "2026-12-09T05:40",
+        "rights.notified_place": "술집 앞",
+        "rights.items": [
+          "범죄사실 요지",
+          "체포 이유",
+          "변호인 선임권",
+          "변명 기회",
+          "진술거부권"
+        ]
+      },
+      "no_others": [
+        "arrest.arrester"
+      ]
+    },
+    {
+      "slots": [
+        "victim.punishment_wish"
+      ],
+      "text": "처벌 원한대",
+      "primary": {
+        "victim.punishment_wish": "처벌 원함"
+      }
+    },
+    {
+      "slots": [
+        "victim.punishment_wish"
+      ],
+      "text": "합의해서 처벌은 원하지 않는대",
+      "primary": {
+        "victim.punishment_wish": "처벌 불원"
+      }
+    },
+    {
+      "slots": [
+        "arrest.flight_risk_facts",
+        "arrest.evidence_destruction_facts"
+      ],
+      "text": "신분증 달라니까 안 주고 뒷문으로 도망가려고 했어",
+      "primary": {
+        "arrest.flight_risk_facts": "~뒷문으로 도망가려고"
+      }
+    },
+    {
+      "slots": [
+        "offense.occurred_at"
+      ],
+      "text": "5시 15분쯤",
+      "primary": {
+        "offense.occurred_at": "2026-12-09T05:15"
+      }
+    },
+    {
+      "slots": [
+        "suspect.residence_fixed"
+      ],
+      "text": "주소 물어보니까 대답 안 했어",
+      "primary": {
+        "suspect.residence_fixed": "부정(不定)"
+      }
+    },
+    {
+      "slots": [
+        "report.arrived_at"
+      ],
+      "text": "지금 도착했어",
+      "primary": {
+        "report.arrived_at": "2026-12-09T06:10"
+      }
+    }
+  ]
+}
