@@ -206,3 +206,8 @@ mark.ai-new { background: rgba(255,181,71,.35); color: inherit; border-radius: 3
 
 /* 사건 정황 */
 .narr-preview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+
+/* 진술 다듬기 */
+.stmt-row { border-top: 1px solid var(--line, #e5e7eb); padding: 8px 0; }
+.stmt-row:first-of-type { border-top: 0; }
+.stmt-row .ai-review textarea { width: 100%; margin-top: 6px; }

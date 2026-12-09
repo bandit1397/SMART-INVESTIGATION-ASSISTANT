@@ -373,3 +373,52 @@ def _legal_words() -> set:
     if _LEGAL_WORDS is None:
         _LEGAL_WORDS = set(_words(FACTS_SYSTEM + WRITING_RULES + LEGAL_GUIDE)) | {"불상", "명의", "가맹점", "업주", "종업원", "대금", "결제", "결제하여", "이용하여", "분실된", "습득하였으면", "항과", "같이", "가항", "나항", "가져가", "가지고", "아니하고", "교부", "교부받았", "행세", "속은", "속여", "기망", "로부터", "으로부터", "위와", "항과"}
     return _LEGAL_WORDS
+
+
+# ---------------------------------------------------------------- 진술 다듬기
+STATEMENT_SYSTEM = """당신은 한국 경찰 수사서류의 '진술 요지'를 다듬는 보조자입니다. 진술자가 말한 [원문]을 서류에 넣을 자연스러운 진술 문장으로 정리합니다.
+규칙:
+1. 진술자가 말한 내용과 관점을 그대로 전달합니다. 진술자는 1인칭으로 두되 '나', '내'는 '저', '제'로 씁니다. 다른 사람의 말로 바꾸거나 경찰관의 판단을 넣지 않습니다.
+2. 말한 사실을 더하거나 빼지 않습니다. 추측은 추측으로('~인 것 같다'), 모른다고 한 것은 '모른다'로 남깁니다.
+3. 구어(했어, 가지고, 그런데, 막, 좀)와 반복을 정리하고, 문장이 자연스럽게 이어지도록 어순과 연결어를 다듬어도 됩니다.
+   예) '어제 이 시간에 어디서 분실했는지 모르겠는데 카드를 분실했어 그런데 그 카드를 누군가 습득해 가지고 편의점에서 어제 오후 2시경에 2천원 물건을 샀어'
+    → '어제 어디에서 잃어버렸는지는 모르지만 카드를 분실하였는데, 누군가 그 카드를 습득하여 어제 14:00경 편의점에서 2,000원짜리 물건을 샀습니다.'
+4. 문체는 [문체] 지시를 반드시 따릅니다. '요지'이면 모든 문장을 '~하였다', '~이다', '~모른다'로 끝내고, '존대'이면 '~하였습니다'로 끝냅니다.
+5. 상대 날짜('어제', '그제')는 그대로 두되 [기준일]로 계산한 날짜를 괄호로 붙입니다: '어제(2026. 12. 8.)'. '이 시간', '아까'처럼 기준을 알 수 없는 시각은 원문 그대로 둡니다.
+6. 숫자는 '2,000원', '14:00경', '2회'로 씁니다. 음성 인식 오타가 분명하면 고치고(예: 마드 사용 문자 → 카드 사용 문자) changes 에 적습니다.
+7. 진술 내용 중 확인이 필요한 점은 questions 에 씁니다.
+출력(JSON): {"text": "다듬은 진술", "changes": ["바꾼 점"], "questions": ["확인할 점"]}"""
+
+_ROLE_KO = {"statement:victim": "피해자", "statement:witness": "목격자", "statement:suspect": "피의자", "statement:reporter": "신고자"}
+
+
+def tidy_statement(text: str, role: str = "", ref_date: str = "", style: str = "요지") -> dict:
+    ref_line, ref_src = ref_dates(ref_date)
+    if _cfg()["provider"] == "mock":
+        res = {"text": text.replace("했어", "하였다").replace("가지고", ""), "changes": ["(시험 모드) 말끝만 정리"], "questions": []}
+    else:
+        who = _ROLE_KO.get(role, role or "진술자")
+        user = (f"{ref_line}\n[진술자] {who}\n[문체] {'~하였다 (진술 요지)' if style == '요지' else '~하였습니다 (진술 존대)'}\n\n[원문]\n{text}")
+        res = chat_json(STATEMENT_SYSTEM, user)
+    out = str(res.get("text", "")).strip().strip("'\"‘’“”")
+    return {"text": out, "changes": [str(x) for x in res.get("changes", [])][:8], "questions": [str(x) for x in res.get("questions", [])][:6],
+            "warnings": _stmt_warnings(out, text, ref_src) if out else [],
+            "model": _cfg()["model"]}
+
+
+_STMT_FUNC = ("저는", "제가", "저도", "것", "짜리", "조금", "모두", "어디", "습니", "입니", "납니", "하였", "되었", "였습", "그것", "때문", "상태", "그리고", "그러나", "하지만")
+
+
+def _stmt_warnings(out: str, src: str, ref_src: list[str]) -> list[dict]:
+    """진술 다듬기는 말을 바꾸는 일이므로, 새 숫자와 원문에 없는 새 낱말(첫 두 글자 기준)만 알린다."""
+    whole = src + " " + " ".join(ref_src)
+    ws = []
+    for w in check_grounding(out, [src, *ref_src], _legal_words()):
+        if w["kind"] == "number":
+            ws.append(w)
+        elif w["kind"] == "word":
+            t = w["text"]
+            if t[:2] in whole or any(t.startswith(f) or t.endswith(f) for f in _STMT_FUNC):
+                continue
+            ws.append(w)
+    return ws

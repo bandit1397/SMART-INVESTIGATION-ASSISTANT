@@ -117,6 +117,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             elif self.path == "/api/ai/facts":
                 res = sis_llm.draft_facts(str(req.get("narrative", "")), [x for x in req.get("offenses", []) if isinstance(x, dict)][:6],
                                           [str(x) for x in req.get("facts", [])], str(req.get("ref_date", "")))
+            elif self.path == "/api/ai/statement":
+                res = sis_llm.tidy_statement(str(req.get("text", ""))[:4000], str(req.get("role", "")), str(req.get("ref_date", "")), str(req.get("style", "요지")))
             elif self.path == "/api/ai/offense":
                 res = sis_llm.suggest_offense(str(req.get("narrative", "")), req.get("known", []), req.get("slots", []), [str(x) for x in req.get("hints", [])][:8])
             else:

@@ -196,10 +196,13 @@ function findTimes(sentence) {
 // ---------------------------------------------------------------- 분할
 function sentences(text) {
   // 음성 인식 결과에는 마침표가 없으므로 문장 끝 어미에서도 자른다
-  return String(text || '').replace(/\r/g, '')
+  // 따옴표 안의 진술은 자르지 않는다 (안의 공백을 잠시 다른 글자로)
+  const KEEP = '\uE000';
+  const guarded = String(text || '').replace(/["“][^"”]{2,}["”]/g, (q) => q.replace(/\s+/g, KEEP));
+  return guarded.replace(/\r/g, '')
     .replace(/(\d)\s*분의\s/g, '$1분에 ') // '42분의'(음성 인식 오류) → '42분에'
     .split(/(?<=[.!?。])\s+|\n+|(?<=(?:했어|었어|았어|였어|있어|없어|했다|었다|았다|였다|했음|어요|습니다|했지|거야|이야))\s+/)
-    .map((s) => s.trim()).filter(Boolean);
+    .map((s) => s.replace(new RegExp(KEEP, 'g'), ' ').trim()).filter(Boolean);
 }
 function clauses(sentence) {
   return sentence.split(/,\s*|(?<=(?:했고|했는데|했으며|었고|았고|였고|렸고|웠고|쳤고|졌고|겼고|갔고|왔고|봤고|났고|었는데|았는데|였는데|더니|했어|었어|았어|였어|려고 해서|해서))\s+/).map((s) => s.trim()).filter(Boolean);
@@ -301,7 +304,7 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
     const stmtSpans = [];
     for (const m of s.matchAll(STATEMENT_RE)) {
       const src = ROLE_SOURCE(m[1]);
-      const val = formalize(m[2]).replace(/(았|었|였|했)$/, '$1다');
+      const val = tidyStatement(m[2]);
       stmtSpans.push([m.index, m.index + m[0].length]);
       if (src === 'statement:reporter') continue;
       const slot = ROLE_SLOT[src];
@@ -314,7 +317,7 @@ export function classifyNarrative(text, { now = new Date(), anchor = null } = {}
     for (const m of s.matchAll(POST_STMT_RE)) {
       if (stmtSpans.some(([a, b]) => m.index >= a && m.index < b)) continue;
       const src = ROLE_SOURCE(m[2]);
-      const val = formalize(stripTimes(m[1])).replace(/(았|었|였|했)$/, '$1다');
+      const val = tidyStatement(m[1]);
       stmtSpans.push([m.index, m.index + m[0].length]);
       if (src === 'statement:reporter' || !ROLE_SLOT[src]) continue;
       add(ROLE_SLOT[src], val, src, s, 'high');
@@ -537,4 +540,28 @@ export function classifyAnswer(text, slotIds, { now = new Date(), anchor = null,
   // 같은 답변 속 다른 항목
   const others = classifyNarrative(t, { now, anchor }).filter((c) => !slotIds.includes(c.id) && c.id !== '_note');
   return { primary, others };
+}
+
+/**
+ * 진술 말투 정리 (규칙): 진술자의 말과 관점은 그대로 두고 구어만 문어로.
+ * '분실했어 그런데 그 카드를 누군가 습득해 가지고 … 샀어' → '분실하였는데 그 카드를 누군가 습득하여 … 샀다.'
+ */
+const hasSsBatchim = (ch) => /[가-힣]/.test(ch) && (ch.charCodeAt(0) - 0xac00) % 28 === 20;
+export function tidyStatement(s) {
+  let t = normalizeAct(String(s || '')).replace(/\s+/g, ' ').trim().replace(/^["“'‘]|["”'’]$/g, '');
+  t = t.replace(/(^|\s)(?:막|좀|그냥|뭐|약간|아니)(?=\s)/g, '$1').replace(/\s{2,}/g, ' ');
+  t = t.replace(/됐/g, '되었').replace(/몰랐었/g, '몰랐').replace(/(\S*?)해\s*가지고/g, '$1하여').replace(/([가-힣]+[아어])\s*가지고/g, '$1서');
+  // '…했어 그런데 …' → '…하였는데 …'
+  t = t.replace(/([가-힣]+)어\s+그런데\s+/g, (all, w) => (hasSsBatchim(w.slice(-1)) ? `${w}는데 ` : all));
+  t = t.replace(/모르겠는데/g, '모르겠으나');
+  // 문장 중간의 '…했어 ', '…샀어 ' → '…다. '
+  t = t.replace(/([가-힣]+)어\s+(?=\S)/g, (all, w) => (hasSsBatchim(w.slice(-1)) ? `${w}다. ` : all));
+  t = t.replace(/했(?=[가-힣])/g, '하였').replace(/해서(?=\s)/g, '하여');
+  t = t.replace(/(\d+)\s*만\s*(\d+)\s*천\s*원/g, (a, m, k) => `${(+m * 10000 + +k * 1000).toLocaleString('en-US')}원`)
+    .replace(/(\d+)\s*(천|만)\s*원/g, (a, n, u) => `${(+n * (u === '천' ? 1000 : 10000)).toLocaleString('en-US')}원`)
+    .replace(/(^|\s)그(편의점|가게|식당|카드|사람|남자|여자|차|집)/g, '$1그 $2');
+  t = t.replace(/(^|\s)나는(?=\s)/g, '$1저는').replace(/(^|\s)내(?=\s)/g, '$1제').replace(/(^|\s)나도(?=\s)/g, '$1저도');
+  // 마지막 끝맺음
+  const parts = t.split(/(?<=\.)\s+/).map((x) => formalize(x).replace(/(았|었|였|했|겠)$/, '$1다'));
+  return parts.filter(Boolean).join('. ').replace(/했다/g, '하였다').replace(/\s{2,}/g, ' ').trim();
 }

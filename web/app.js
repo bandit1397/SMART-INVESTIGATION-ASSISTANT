@@ -1,6 +1,6 @@
 // SIS 현장 수사서류 — 1단계 PWA (AI 없이 오프라인 동작)
 import { loadSchema, evaluate, render, toPlainText, finalizeParts, blanksOf, makeCtx, documentSlots, rawEntries, isFilled, valueOf, SOURCE_LABELS, PLACEHOLDER } from './engine.js';
-import { classifyNarrative, classifyAnswer, guessOffenses } from './classify.js';
+import { classifyNarrative, classifyAnswer, tidyStatement, guessOffenses } from './classify.js';
 
 const SCHEMA_BASE = '../schema/';
 const SCENARIO_BASE = '../scenarios/';
@@ -574,6 +574,7 @@ function viewDraft() {
       h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => go('check') }, '검증 결과 보기'))));
   }
   frag.append(narrativeCard(c));
+  frag.append(statementsCard(c));
   frag.append(narrativeFactsCard(c));
   for (const d of c.documents) {
     const card = h('div', { class: 'card' },
@@ -1508,3 +1509,73 @@ function narrativeFactsCard(c) {
 function appendAll(el, ...xs) { el.append(...xs.filter((x) => x != null && x !== false)); }
 
 function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+// ---------- 진술 다듬기 (피해자·목격자·피의자 진술을 자연스러운 진술 요지로) ----------
+const STMT_SLOTS = [['statements.victim', 'statement:victim', '피해자'], ['statements.witness', 'statement:witness', '목격자'],
+  ['statements.suspect', 'statement:suspect', '피의자'], ['statements.suspect_favorable', 'statement:suspect', '피의자(유리한 주장)']];
+let stmtReview = null; // { id, idx, raw, res }
+let stmtBusy = false;
+const entriesOf = (c, id) => (c.slots[id] == null ? [] : Array.isArray(c.slots[id]) ? c.slots[id] : [c.slots[id]]);
+const looksSpoken = (t) => /(?:했|었|았|겠|샀|왔|갔)어|가지고|그런데|거든|잖아|는데\s*$|요\.?$|어\.?$/.test(t);
+
+function statementsCard(c) {
+  const rows = [];
+  for (const [id, role, label] of STMT_SLOTS) {
+    entriesOf(c, id).forEach((e, idx) => {
+      if (e.source === 'unconfirmed' || !String(e.value || '').trim()) return;
+      rows.push({ id, role, label, idx, e });
+    });
+  }
+  if (!rows.length) return h('div');
+  const card = h('div', { class: 'card' }, h('div', { style: 'font-weight:800;margin-bottom:4px' }, '🗣 진술 다듬기'),
+    h('div', { class: 'muted', style: 'margin-bottom:6px' }, '말한 그대로 적힌 진술을 내용은 그대로 두고 자연스러운 문장으로 정리합니다. 확인 후 [적용]해야 바뀝니다.'));
+  for (const r of rows) {
+    const reviewing = stmtReview && stmtReview.id === r.id && stmtReview.idx === r.idx;
+    const ask = async (btn) => {
+      if (stmtBusy) return;
+      const raw = r.e.raw || String(r.e.value);
+      if (!ai.ok) { stmtReview = { id: r.id, idx: r.idx, raw, res: { text: tidyStatement(raw), changes: ['규칙으로 말끝·군더더기만 정리 (외부 AI 꺼짐)'], questions: [], warnings: [], model: '규칙' } }; renderView(); return; }
+      stmtBusy = true; btn.disabled = true; btn.textContent = '✨ 다듬는 중…';
+      try {
+        const res = await postJSON('/api/ai/statement', { text: raw, role: r.role, ref_date: localDate(new Date(c.createdAt || Date.now())) });
+        if (!res.text) throw new Error('빈 응답');
+        stmtReview = { id: r.id, idx: r.idx, raw, res };
+      } catch (err) { toast(`진술 다듬기 실패: ${err.message}`); }
+      stmtBusy = false; renderView();
+    };
+    const row = h('div', { class: 'stmt-row' },
+      h('div', { class: 'row' }, h('b', {}, r.label), r.e.tidied ? h('span', { class: 'muted' }, ` · 다듬음(${r.e.tidied})`) : looksSpoken(String(r.e.value)) ? h('span', { class: 'muted' }, ' · 말투 그대로') : null,
+        h('span', { class: 'spacer' }), reviewing ? null : h('button', { class: 'btn small', onclick: (ev) => ask(ev.target) }, ai.ok ? '✨ 다듬기' : '정리')),
+      h('div', { class: 'quote' }, String(r.e.value)),
+      r.e.raw && r.e.raw !== r.e.value ? h('details', {}, h('summary', { class: 'muted' }, '원래 말'), h('div', { class: 'muted' }, r.e.raw)) : null);
+    if (reviewing) row.append(stmtReviewBox(c, r));
+    card.append(row);
+  }
+  return card;
+}
+
+function stmtReviewBox(c, r) {
+  const { res, raw } = stmtReview;
+  const ta = h('textarea', { rows: 4 });
+  ta.value = res.text;
+  const list = (title, xs, cls) => (xs?.length ? h('div', { class: cls, style: 'margin-top:6px' }, h('div', { style: 'font-weight:700' }, title), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, xs.map((x) => h('li', {}, x)))) : null);
+  return h('div', { class: 'ai-review', style: 'margin-top:8px' },
+    h('div', { class: 'muted' }, '다듬은 진술 (고칠 수 있음)'),
+    highlightBlanks(res.text, (res.warnings || []).map((w) => w.text)),
+    ta,
+    list(`입력에 없던 내용·빠진 내용 ${res.warnings?.length || 0}건`, (res.warnings || []).map((w) => w.message), 'rule block'),
+    list('바꾼 점', res.changes, 'muted'),
+    list('확인할 점', res.questions, 'rule warn'),
+    h('div', { class: 'q-actions' },
+      h('button', { class: 'btn', onclick: () => { stmtReview = null; renderView(); } }, '취소'),
+      h('button', { class: 'btn primary', onclick: () => {
+        const e = entriesOf(c, r.id)[r.idx];
+        if (!e) { stmtReview = null; renderView(); return; }
+        e.raw = e.raw || raw;
+        e.value = ta.value.trim();
+        e.tidied = res.model;
+        delete e.auto; // 경찰관이 확인한 값 → 정황을 다시 분석해도 유지
+        stmtReview = null; touch(); toast('진술을 바꿨습니다. 원래 말은 [원래 말]에 남아 있습니다'); renderView();
+      } }, '적용')),
+    h('div', { class: 'muted', style: 'margin-top:4px' }, `${res.model} · 진술자의 말이 바뀌지 않았는지 꼭 읽고 적용하세요.`));
+}
