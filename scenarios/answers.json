@@ -116,6 +116,34 @@
       "primary": {
         "report.arrived_at": "2026-12-09T06:10"
       }
+    },
+    {
+      "slots": [
+        "suspect.name"
+      ],
+      "text": "피의자 이름은 홍가명입니다",
+      "primary": {
+        "suspect.name": "홍가명"
+      }
+    },
+    {
+      "slots": [
+        "victim.name",
+        "offense.target"
+      ],
+      "text": "피해자는 김가명이에요",
+      "primary": {
+        "victim.name": "김가명"
+      }
+    },
+    {
+      "slots": [
+        "statements.suspect_favorable"
+      ],
+      "text": "없음",
+      "primary": {
+        "statements.suspect_favorable": "없음"
+      }
     }
   ]
 }

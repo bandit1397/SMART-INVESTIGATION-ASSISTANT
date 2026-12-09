@@ -417,6 +417,11 @@ export function classifyAnswer(text, slotIds, { now = new Date(), anchor = null,
         const rest = stripTimes(t).replace(/에서.*$/, '').replace(/^(?:에|경|쯤)\s*/, '').trim();
         if (rest.length >= 2) primary.push({ id: textSlot, value: rest, source: null, confidence: 'check' });
       }
+    } else if (/\.name$/.test(textSlot)) {
+      // '피의자 이름은 홍가명입니다' → 홍가명
+      const cleaned = t.replace(/[.,!?]/g, ' ').replace(/(?:피의자|피해자|가해자|상대방|사람)(?:의|는|은)?\s*/g, '').replace(/(?:이름|성명)(?:은|이|는)?\s*/g, '').trim();
+      const m = /^([가-힣]{2,4}?)(?:\s*(?:입니다|이에요|예요|이고|이야|이요|요|씨|라고\s*합니다|라고\s*해|이래|래))?\s*$/.exec(cleaned);
+      primary.push({ id: textSlot, value: m ? m[1] : formalize(t), source: null, confidence: m ? 'high' : 'check' });
     } else if (def.type === 'list:text') {
       for (const s of sentences(t)) primary.push({ id: textSlot, value: formalize(s), source: null, confidence: 'high' });
     } else if (t) {

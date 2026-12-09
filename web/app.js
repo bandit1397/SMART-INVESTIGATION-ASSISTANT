@@ -333,8 +333,10 @@ function viewAsk() {
     focusKey = null;
   }
   const frag = h('div');
+  if (vm.active) { frag.append(voiceCard()); return frag; }
   frag.append(speakCard());
   if (speakOpen) return frag;
+  if (asr.ok && 'speechSynthesis' in window && pending.length) frag.append(voiceStartCard(pending.length));
   if (answerOthers) frag.append(othersCard());
   const counts = (list) => ({
     must: list.filter((q) => q.kind === 'required' || q.kind === 'block').length,
@@ -781,4 +783,284 @@ function candidateReview(cands, transcript, onSaved, onCancel, compact = false) 
     h('button', { class: 'btn small', onclick: () => { state.forEach((s) => { s.on = true; }); wrap.querySelectorAll('.cand input[type=checkbox]').forEach((el) => { el.checked = true; }); updateCount(); } }, '모두'),
     saveBtn));
   return wrap;
+}
+
+// ---------- 음성 대화 모드 ----------
+// 휴대폰이 질문을 읽어 주고(speechSynthesis) → 말이 멈추면 자동으로 녹음 종료(Web Audio) → Whisper → 질문 칸에 저장 → 값을 다시 읽어 줌
+const vm = { active: false, phase: '', q: null, heard: '', saved: '', level: 0, stream: null, ac: null, wake: null, abort: false, undo: null, retries: 0, lastKey: null, silent: 0 };
+const VM_CFG = { silenceMs: 1500, waitSpeechMs: 8000, maxAnswerMs: 60000 };
+
+function voiceStartCard(n) {
+  return h('div', { class: 'card speak' }, h('div', { class: 'row' },
+    h('div', { style: 'flex:1;min-width:0' },
+      h('div', { style: 'font-weight:800' }, '🎧 음성으로 질문 받기'),
+      h('div', { class: 'muted' }, `남은 질문 ${n}개를 소리로 묻고, 말로 답하면 바로 넣습니다. 이어폰을 쓰세요.`)),
+    h('button', { class: 'btn primary small', onclick: startVoice }, '시작')));
+}
+
+function voiceCard() {
+  const ph = { speak: '🔊 질문을 읽는 중', listen: '🎙 듣는 중 — 말씀하세요', wait: '🎙 대답을 기다리는 중', asr: '⏳ 글자로 바꾸는 중', confirm: '🎙 예 / 아니오', done: '✅ 끝' }[vm.phase] || vm.phase;
+  return h('div', { class: 'card hl voice' },
+    h('div', { class: 'row' }, h('span', { class: 'ktag req' }, '음성 대화'), h('span', { class: 'spacer' }),
+      h('button', { class: 'btn small danger', onclick: () => stopVoice('종료했습니다') }, '■ 종료')),
+    h('div', { class: 'vm-phase', id: 'vmPhase' }, ph),
+    h('div', { class: 'vm-meter' }, h('div', { class: 'vm-level', id: 'vmLevel' })),
+    vm.q ? h('div', {}, h('div', { class: 'q-meta' }, `${vm.q.stage || ''}`), h('div', { class: 'q-label' }, vm.q.label), h('div', { class: 'q-text', id: 'vmQ' }, vm.q.spoken || vm.q.question || '')) : null,
+    h('div', { class: 'vm-heard', id: 'vmHeard' }, vm.heard ? `👮 “${vm.heard}”` : ''),
+    h('div', { class: 'vm-saved', id: 'vmSaved' }, vm.saved || ''),
+    h('div', { class: 'q-actions' },
+      h('button', { class: 'btn small', onclick: () => voiceCommand('repeat') }, '다시 읽기'),
+      h('button', { class: 'btn small', onclick: () => voiceCommand('skip') }, '건너뛰기'),
+      h('button', { class: 'btn small primary', onclick: () => voiceCommand('stopRec') }, '말 끝남')),
+    h('div', { class: 'muted', style: 'margin-top:8px' }, '말로 하는 명령: “다음”(건너뛰기) · “없음” · “다시”(방금 값 취소) · “반복” · “그만”'));
+}
+function vmSet(patch) {
+  Object.assign(vm, patch);
+  if (view !== 'ask') return;
+  const ph = $('#vmPhase');
+  if (!ph || 'q' in patch) { renderView(); return; }
+  ph.textContent = { speak: '🔊 질문을 읽는 중', listen: '🎙 듣는 중 — 말씀하세요', wait: '🎙 대답을 기다리는 중', asr: '⏳ 글자로 바꾸는 중', confirm: '🎙 예 / 아니오' }[vm.phase] || vm.phase;
+  $('#vmHeard').textContent = vm.heard ? `👮 “${vm.heard}”` : '';
+  $('#vmSaved').textContent = vm.saved || '';
+}
+
+// --- 말하기 (휴대폰 내장 한국어 음성)
+let koVoice = null;
+async function pickVoice() {
+  if (koVoice) return koVoice;
+  let vs = speechSynthesis.getVoices();
+  if (!vs.length) await new Promise((r) => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1200); });
+  vs = speechSynthesis.getVoices();
+  koVoice = vs.find((v) => /ko[-_]KR/i.test(v.lang) && v.localService) || vs.find((v) => /ko/i.test(v.lang)) || null;
+  return koVoice;
+}
+function say(text) {
+  return new Promise((resolve) => {
+    if (vm.abort) return resolve();
+    vmSet({ phase: 'speak' });
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; u.rate = 1.05;
+    if (koVoice) u.voice = koVoice;
+    const guard = setTimeout(resolve, 4000 + text.length * 180); // 일부 기기에서 onend 가 오지 않는 문제 대비
+    u.onend = u.onerror = () => { clearTimeout(guard); setTimeout(resolve, 200); };
+    speechSynthesis.speak(u);
+  });
+}
+
+// --- 듣기: 말이 시작되면 녹음, 1.5초 조용하면 종료
+let stopRecNow = null;
+function listen() {
+  return new Promise((resolve) => {
+    if (vm.abort) return resolve(null);
+    const rec = new MediaRecorder(vm.stream);
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const src = vm.ac.createMediaStreamSource(vm.stream);
+    const an = vm.ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let noise = 0.01, started = false, lastVoice = 0, t0 = performance.now(), frames = 0, done = false;
+    const finish = (hadSpeech) => {
+      if (done) return; done = true;
+      clearInterval(iv); stopRecNow = null; src.disconnect();
+      if (rec.state === 'recording') { rec.onstop = () => resolve(hadSpeech ? new Blob(chunks, { type: rec.mimeType || 'audio/webm' }) : null); rec.stop(); }
+      else resolve(null);
+    };
+    stopRecNow = () => finish(started || performance.now() - t0 > 800);
+    rec.start(250);
+    vmSet({ phase: 'wait' });
+    const iv = setInterval(() => {
+      if (vm.abort) return finish(false);
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const x of buf) sum += x * x;
+      const rms = Math.sqrt(sum / buf.length);
+      const now = performance.now();
+      if (frames++ < 6) noise = Math.min(0.03, Math.max(noise, rms)); // 처음 0.3초로 주변 소음 측정 (바로 말을 시작해도 기준이 너무 높아지지 않게 상한)
+      const thr = Math.max(0.02, noise * 2.5);
+      const lv = $('#vmLevel'); if (lv) lv.style.width = `${Math.min(100, (rms / (thr * 3)) * 100)}%`;
+      if (rms > thr) { lastVoice = now; if (!started) { started = true; vmSet({ phase: 'listen' }); } }
+      if (!started && now - t0 > VM_CFG.waitSpeechMs) return finish(false);
+      if (started && now - lastVoice > VM_CFG.silenceMs) return finish(true);
+      if (now - t0 > VM_CFG.maxAnswerMs) return finish(true);
+    }, 50);
+  });
+}
+
+async function hear() {
+  const blob = await listen();
+  if (!blob || vm.abort) return '';
+  vmSet({ phase: 'asr' });
+  try {
+    const r = await transcribeBlob(blob);
+    const t = (r.text || '').trim();
+    // 조용한 녹음에서 Whisper 가 지어내는 흔한 문장 거르기
+    if (/시청해\s*주셔서|구독|좋아요|자막/.test(t)) return '';
+    return t;
+  } catch (e) { toast(`음성 인식 실패: ${e.message}`); return ''; }
+}
+
+/** 받침에 따라 을/를 */
+function eulReul(w) {
+  const ch = w.trim().slice(-1).charCodeAt(0);
+  if (ch < 0xac00 || ch > 0xd7a3) return '을(를)';
+  return (ch - 0xac00) % 28 ? '을' : '를';
+}
+const norm = (t) => t.replace(/[\s.,!?~。]/g, '');
+function asCommand(t) {
+  const n = norm(t);
+  if (n.length > 8) return null;
+  if (/^(그만|종료|끝|중지|멈춰)/.test(n)) return 'stop';
+  if (/^(다음|건너뛰|패스|넘어가|스킵)/.test(n)) return 'skip';
+  if (/^(반복|뭐라고|다시읽|한번더)/.test(n)) return 'repeat';
+  if (/^(다시|취소|틀렸|아니야)/.test(n)) return 'undo';
+  if (/^(없음|없어|없습니다|없다|없어요)$/.test(n)) return 'none';
+  return null;
+}
+const YES = /^(예|네|맞|응|어|그래|좋|오케이)/;
+const NO = /^(아니|아뇨|틀|노)/;
+
+function spokenValue(id, v) {
+  const def = schema.slotDefs[id];
+  if (def?.type === 'datetime') {
+    const d = new Date(v); if (isNaN(d)) return String(v);
+    const hh = d.getHours(), mm = d.getMinutes();
+    const ap = hh < 12 ? '오전' : '오후';
+    const today = new Date(); const dd = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+    return `${dd === 1 ? '어제 ' : dd > 1 ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : ''}${ap} ${hh % 12 || 12}시${mm ? ` ${mm}분` : ''}`;
+  }
+  if (Array.isArray(v)) return v.length === 5 && id === 'rights.items' ? '다섯 가지 모두' : v.join(', ');
+  const s = String(v);
+  return s.length > 60 ? `${s.slice(0, 60)}…` : s;
+}
+
+async function startVoice() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return toast('이 브라우저에서는 녹음할 수 없습니다 (https 주소로 접속하세요)');
+  try {
+    vm.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch { return toast('마이크 권한을 허용해 주세요'); }
+  vm.ac = new (window.AudioContext || window.webkitAudioContext)();
+  await Promise.race([vm.ac.resume(), new Promise((r) => setTimeout(r, 1000))]);
+  navigator.wakeLock?.request('screen').then((w) => { vm.wake = w; }).catch(() => { /* 지원 안 함 */ });
+  await pickVoice();
+  Object.assign(vm, { active: true, abort: false, heard: '', saved: '', undo: null, retries: 0, lastKey: null, silent: 0, q: null });
+  renderView();
+  if (!koVoice) toast('휴대폰에 한국어 음성이 없어 기본 음성으로 읽습니다');
+  await say('음성 대화를 시작합니다. 질문에 대답해 주세요.');
+  voiceLoop();
+}
+
+function stopVoice(msg) {
+  vm.abort = true;
+  if (stopRecNow) stopRecNow();
+  try { speechSynthesis.cancel(); } catch { /* 무시 */ }
+  vm.stream?.getTracks().forEach((t) => t.stop());
+  vm.ac?.close().catch(() => {});
+  vm.wake?.release?.().catch(() => {});
+  Object.assign(vm, { active: false, stream: null, ac: null, wake: null, q: null, phase: '' });
+  if (msg) toast(msg);
+  renderView();
+}
+
+let pendingCmd = null;
+function voiceCommand(cmd) {
+  if (cmd === 'stopRec') { if (stopRecNow) stopRecNow(); return; }
+  pendingCmd = cmd;
+  try { speechSynthesis.cancel(); } catch { /* 무시 */ }
+  if (stopRecNow) stopRecNow();
+}
+
+async function voiceLoop() {
+  while (vm.active && !vm.abort) {
+    const c = cur();
+    const res = evaluate(schema, c);
+    const pending = pendingQueue(res, c);
+    if (!pending.length) {
+      await say(res.canFinalize ? '모든 질문이 끝났습니다. 화면에서 초안을 확인하세요.' : '질문이 끝났습니다. 화면에서 검증 결과를 확인하세요.');
+      stopVoice();
+      go(res.canFinalize ? 'draft' : 'check');
+      return;
+    }
+    const q = pending[0];
+    // 같은 질문을 세 번 넘게 물으면(값을 넣어도 규칙이 계속 걸리는 경우) 화면 확인으로 넘긴다
+    vm.repeatCount = vm.lastKey === q.key ? (vm.repeatCount || 0) + 1 : 0;
+    if (vm.repeatCount >= 3) { skipped.add(q.key); vm.repeatCount = 0; vm.lastKey = null; await say('이 항목은 화면에서 확인하세요. 다음 질문입니다.'); continue; }
+    // 같은 질문이 남아 있으면(일부만 채움) 빠진 칸만 묻는다
+    const missingSlots = q.slots.filter((s) => !isFilled(c, s));
+    let spoken = q.kind === 'block' || q.kind === 'warn' ? `${q.label}. ${q.message ? `${q.message} ` : ''}${q.question || ''}` : q.question || `${q.label}${eulReul(q.label)} 말씀해 주세요.`;
+    if (vm.lastKey === q.key && missingSlots.length && missingSlots.length < q.slots.length) {
+      const names = missingSlots.map((s) => schema.slotDefs[s].label.replace(/\(.*?\)|—.*$/g, '').trim()).join(', ');
+      spoken = `추가로, ${names}${eulReul(names)} 말씀해 주세요.`;
+    }
+    if (q.kind === 'optional') spoken += ' 없으면 없음이라고 하세요.';
+    vmSet({ q: { ...q, spoken }, heard: '' });
+    await say(spoken);
+    if (vm.abort) return;
+
+    let text = pendingCmd ? '' : await hear();
+    let cmd = pendingCmd || (text ? asCommand(text) : null);
+    pendingCmd = null;
+    if (vm.abort) return;
+
+    if (!text && !cmd) {
+      vm.silent++;
+      if (vm.silent >= 2) { await say('대답이 없어 음성 대화를 멈춥니다.'); stopVoice(); return; }
+      continue; // 한 번 더 묻기
+    }
+    vm.silent = 0;
+    vmSet({ heard: text });
+
+    if (cmd === 'stop') { await say('음성 대화를 마칩니다.'); stopVoice(); return; }
+    if (cmd === 'repeat') continue;
+    if (cmd === 'skip' || (cmd === 'none' && q.kind === 'optional')) {
+      if (q.kind === 'warn' || q.kind === 'optional') ack(q.key); else skipped.add(q.key);
+      vmSet({ saved: '건너뜀' });
+      await say('넘어갑니다.');
+      vm.lastKey = null;
+      continue;
+    }
+    if (cmd === 'undo') {
+      if (vm.undo) {
+        for (const [id, prev] of Object.entries(vm.undo.slots)) { if (prev === undefined) delete c.slots[id]; else c.slots[id] = prev; }
+        touch();
+        vmSet({ saved: '방금 값을 취소했습니다' });
+        await say('방금 넣은 값을 취소했습니다. 다시 말씀해 주세요.');
+        vm.undo = null;
+      }
+      continue;
+    }
+
+    // 대답 → 질문 칸
+    const askSlots = missingSlots.length ? missingSlots : q.slots;
+    const known = { 'arrest.arrested_at': valueOf(c, 'arrest.arrested_at'), 'arrest.place': valueOf(c, 'arrest.place') };
+    const r = classifyAnswer(text, askSlots, { now: new Date(), anchor: latestTime(c), slotDefs: schema.slotDefs, known });
+    let prim = r.primary.map((p) => ({ ...p, source: p.source || (q.observed_only ? 'observed' : defaultSource(p.id)), sentence: text }));
+    if (!prim.length) {
+      vm.retries++;
+      if (vm.retries >= 2) { skipped.add(q.key); vm.retries = 0; await say('답을 찾지 못해 이 질문은 화면에서 입력하세요. 다음 질문입니다.'); continue; }
+      await say('답을 찾지 못했습니다. 다시 말씀해 주세요.');
+      vm.lastKey = q.key;
+      continue;
+    }
+    vm.retries = 0;
+    // 오전·오후가 애매한 시각은 확인 후 저장
+    for (const p of prim.filter((x) => x.why === '오전·오후 확인')) {
+      await say(`${schema.slotDefs[p.id].label.replace(/\(.*?\)/g, '')}, ${spokenValue(p.id, p.value)}이 맞습니까? 예 또는 아니오.`);
+      vmSet({ phase: 'confirm' });
+      const yn = norm(await hear());
+      if (NO.test(yn)) {
+        const d = new Date(p.value); d.setHours((d.getHours() + 12) % 24);
+        const pad = (n) => String(n).padStart(2, '0');
+        p.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      } else if (!YES.test(yn)) { prim = prim.filter((x) => x !== p); }
+    }
+    if (!prim.length) { vm.lastKey = q.key; continue; }
+    vm.undo = { slots: Object.fromEntries(prim.map((p) => [p.id, c.slots[p.id] === undefined ? undefined : structuredClone(c.slots[p.id])])) };
+    applyCandidates(prim, text);
+    if (r.others.length) answerOthers = { cands: [...(answerOthers?.cands || []), ...r.others], text: answerOthers ? `${answerOthers.text}\n${text}` : text };
+    const readback = prim.map((p) => `${schema.slotDefs[p.id].label.replace(/\(.*?\)|—.*$/g, '').trim()}, ${spokenValue(p.id, p.value)}`).join('. ');
+    vmSet({ saved: `✔ ${prim.map((p) => `${schema.slotDefs[p.id].label}: ${Array.isArray(p.value) ? p.value.join(', ') : spokenValue(p.id, p.value)}`).join(' / ')}` });
+    await say(`${readback}. 넣었습니다.${r.others.length ? ' 다른 내용은 화면에서 확인하세요.' : ''}`);
+    vm.lastKey = q.key;
+    updateChrome();
+  }
 }
