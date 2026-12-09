@@ -130,7 +130,7 @@ def _words(s: str) -> list[str]:
     return ws
 
 
-def check_grounding(output: str, sources: list[str]) -> list[dict]:
+def check_grounding(output: str, sources: list[str], allow: set | None = None) -> list[dict]:
     """출력에서 입력에 없던 숫자·표현과 사라진 빈칸을 찾는다."""
     src = "\n".join(sources)
     warnings = []
@@ -139,7 +139,7 @@ def check_grounding(output: str, sources: list[str]) -> list[dict]:
         warnings.append({"kind": "number", "text": n, "message": f"입력에 없던 숫자 '{n}'"})
     seen = set()
     for w in _words(output):
-        if w in seen or w in _BOILER or w[:2] in _BOILER:
+        if w in seen or w in _BOILER or w[:2] in _BOILER or (allow and (w in allow or w[:2] in allow)):
             continue
         seen.add(w)
         if w in src or w[:-1] in src and len(w) > 2:
@@ -201,13 +201,29 @@ def _mock_polish(draft: str, facts: list[str]) -> dict:
     return {"text": t, "questions": ["(시험 모드) 실제 AI 가 아닌 시험용 응답입니다."], "changes": ["숫자 표기 정리"]}
 
 
+
+LEGAL_GUIDE = """[현장에서 자주 쓰는 죄명과 조문 — 이 표에 있는 것은 이 표기를 그대로 쓰세요]
+- 폭행 형법 제260조 제1항 / 상해 형법 제257조 제1항 / 특수폭행 형법 제261조 / 특수상해 형법 제258조의2 제1항
+- 협박 형법 제283조 제1항 / 모욕 형법 제311조 / 명예훼손 형법 제307조 제1항
+- 절도 형법 제329조 / 강도 형법 제333조 / 공갈 형법 제350조 제1항
+- 사기 형법 제347조 제1항 / 컴퓨터등사용사기 형법 제347조의2 (사람이 아닌 정보처리장치에 입력해 이익을 얻을 때)
+- 횡령 형법 제355조 제1항 / 점유이탈물횡령 형법 제360조 제1항 / 장물취득 형법 제362조 제1항
+- 재물손괴 형법 제366조 / 주거침입 형법 제319조 제1항 / 퇴거불응 형법 제319조 제2항
+- 업무방해 형법 제314조 제1항 / 공무집행방해 형법 제136조 제1항
+- 여신전문금융업법위반 여신전문금융업법 제70조 제1항 제3호 (분실·도난된 신용카드·직불카드를 판매하거나 사용)
+- 경범죄처벌법위반(음주소란) 경범죄처벌법 제3조 제1항 제20호 / 경범죄처벌법위반(무전취식) 경범죄처벌법 제3조 제1항 제39호
+[판단 예]
+- 분실된 카드를 주워 가게에서 물건을 사는 데 쓴 경우: ① 점유이탈물횡령(카드를 주워 가짐) ② 여신전문금융업법위반(분실 카드 사용) ③ 사기(가맹점 주인을 속여 물건을 받음). ②와 ③은 따로 성립합니다.
+- 도난 카드면 ①은 절도·장물 등 경위에 따라 다릅니다. 습득 경위가 불명확하면 질문하세요.
+- 술값을 낼 돈이 없으면서 주문한 경우: 사기(처음부터 낼 의사·능력이 없음) 또는 경범죄처벌법위반(무전취식) — 금액·고의에 따라 다르므로 질문하세요."""
+
 # ---------------------------------------------------------------- 죄명 찾기
 OFFENSE_SYSTEM = """당신은 한국 형사법에 밝은 경찰 수사 보조자입니다. 경찰관이 말한 범행 정황을 보고 해당할 수 있는 죄명 후보를 고릅니다.
 규칙:
 1. 정황에 있는 사실만 근거로 판단합니다. 없는 사실을 가정하지 않습니다.
 2. 후보마다 구성요건을 나누고, 각 요건이 정황으로 충족되는지(met: true/false)와 근거 문장(evidence)을 적습니다. 충족되지 않거나 모르는 요건은 경찰관에게 물을 질문(question)을 적습니다.
 3. [등록된 죄명]에 맞는 것이 있으면 known_id 에 그 id 를 넣습니다. 없으면 known_id 는 null 이고, 죄명·법률·조문을 적습니다. 조문은 확실한 것만 적고 불확실하면 article 에 '확인 필요'를 넣습니다.
-4. 가장 가능성 높은 순서로 최대 3개. 경합(예: 폭행과 상해, 절도와 강도)은 구분 기준을 reason 에 씁니다.
+4. 성립하는 죄가 여럿이면(경합) 모두 후보로 냅니다. 가능성 높은 순서로 최대 4개. 경합(예: 폭행과 상해, 절도와 강도)은 구분 기준을 reason 에 씁니다.
 5. 등록되지 않은 죄명은 fact_template 을 씁니다. 범죄사실 문장 틀이며, 값 자리에는 [사용 가능한 칸] 의 {칸id} 만 씁니다. 칸에 없는 고정 사실은 쓰지 않습니다.
    예: "피의자는 {offense.occurred_at}경 {offense.place}에서 피해자 {victim.name} 소유의 {offense.target}{|을} {offense.method} 가져가 이를 절취하였다."
 출력(JSON): {"candidates":[{"known_id": "assault" | null, "name": "죄명", "law": "형법", "article": "제329조", "confidence": "high|mid|low",
@@ -215,16 +231,17 @@ OFFENSE_SYSTEM = """당신은 한국 형사법에 밝은 경찰 수사 보조자
  "fact_template": "등록되지 않은 죄명일 때만"}], "questions": ["전체적으로 확인할 질문"], "note": "주의사항"}"""
 
 
-def suggest_offense(narrative: str, known: list[dict], slots: list[dict]) -> dict:
+def suggest_offense(narrative: str, known: list[dict], slots: list[dict], hints: list[str] | None = None) -> dict:
     if _cfg()["provider"] == "mock":
         return {"candidates": [], "questions": ["(시험 모드) 실제 AI 가 아닌 시험용 응답입니다."], "note": "", "model": "mock"}
     user = ("[정황]\n" + narrative + "\n\n[등록된 죄명]\n" + "\n".join(f"- {k['id']}: {k['name']} ({k['law']} {k['article']}) 요건: {', '.join(k['elements'])}" for k in known)
-            + "\n\n[사용 가능한 칸]\n" + "\n".join(f"- {s['id']}: {s['label']}" for s in slots))
-    res = chat_json(OFFENSE_SYSTEM, user)
+            + "\n\n[사용 가능한 칸]\n" + "\n".join(f"- {s['id']}: {s['label']}" for s in slots)
+            + ("\n\n[규칙으로 찾은 참고 후보 — 맞으면 포함, 틀리면 제외]\n" + "\n".join(f"- {h}" for h in hints) if hints else ""))
+    res = chat_json(OFFENSE_SYSTEM + "\n\n" + LEGAL_GUIDE, user)
     allowed = {s["id"] for s in slots}
     known_ids = {k["id"] for k in known}
     out = []
-    for c in res.get("candidates", [])[:3]:
+    for c in res.get("candidates", [])[:4]:
         kid = c.get("known_id") if c.get("known_id") in known_ids else None
         tpl = str(c.get("fact_template") or "")
         bad = [m for m in re.findall(r"\{([\w.]+)", tpl) if m not in allowed]
@@ -236,3 +253,77 @@ def suggest_offense(narrative: str, known: list[dict], slots: list[dict]) -> dic
                     "confidence": c.get("confidence") if c.get("confidence") in ("high", "mid", "low") else "low", "reason": str(c.get("reason", "")),
                     "elements": els, "fact_template": "" if (kid or bad) else tpl})
     return {"candidates": out, "questions": [str(q) for q in res.get("questions", [])][:6], "note": str(res.get("note", "")), "model": _cfg()["model"]}
+
+
+# ---------------------------------------------------------------- 정황 → 범죄사실 바로 작성
+FACTS_SYSTEM = """당신은 한국 경찰의 범죄사실 작성 보조자입니다. 경찰관이 말한 [정황]과 정해진 [죄명]으로 범죄사실을 작성합니다.
+규칙:
+1. [정황]에 있는 사실만 씁니다. 정황에 없는 사실(일시, 장소, 금액, 물건, 횟수, 사람, 방법)은 절대 지어내지 않습니다.
+2. 죄명의 구성요건에 필요한데 정황에 없는 사실은 '( 항목 )' 빈칸으로 남겨 문장을 완성합니다. 빈칸 안에는 무엇을 적어야 하는지 짧게 씁니다.
+   예: '( 습득 일시 )경 ( 습득 장소 )에서', '( 구입 물품 ) 시가 ( 금액 )원 상당'.
+3. 첫 문장은 피의자 인적사항입니다. 정황에서 피의자를 알 수 없으면 '피의자는 ( 피의자 성명·생년월일·주거 )이다.'로 씁니다.
+4. 죄명이 둘 이상이면 '가. 죄명', '나. 죄명' 순서로 나누고, 앞에 쓴 사실은 '위와 같이', '위 가.항과 같이 습득한 카드를' 처럼 이어받습니다.
+5. 각 죄명은 구성요건이 모두 드러나게 육하원칙 한 문단으로 쓰고, 구성요건에 맞는 법률 문체로 끝맺습니다.
+   예: 점유이탈물횡령 → '…피해자에게 돌려주거나 경찰관서에 신고하는 등 필요한 절차를 밟지 아니하고 가져가 이를 횡령하였다.'
+       사기 → '…마치 정당한 카드 사용 권한이 있는 것처럼 행세하여 이에 속은 피해자로부터 ( 물품 )을 교부받았다.'
+       절도 → '…피해자 소유의 ( 물건 )을 가지고 가 이를 절취하였다.'
+6. 날짜·시각은 '2026. 12. 9. 11:03경' 형식, 숫자는 '2회', '20세', '5,000원' 형식입니다.
+7. 정황에 일부만 있는 정보는 아는 부분을 쓰고 모르는 부분만 빈칸으로 합니다. 같은 내용을 두 번 쓰지 않습니다.
+   예: 장소가 '편의점'뿐이면 '( 상호·주소 ) 편의점에서' (O), '( 사용 장소 )에서 편의점에서' (X)
+8. 빈칸 뒤 조사는 붙여 씁니다: '( 물품 )을' (O), '( 물품 ) 을' (X)
+9. 피해자가 여럿이면(예: 카드 주인과 가게 주인) 구성요건마다 맞는 피해자를 씁니다. 모르면 빈칸입니다.
+출력(JSON): {"intro": "피의자 인적사항 문장", "items": [{"label": "가", "offense": "죄명", "law": "법률 조문", "text": "범죄사실 문단",
+ "missing": ["빈칸으로 남긴 구성요건"]}], "questions": ["경찰관에게 확인할 질문"]}"""
+
+
+def draft_facts(narrative: str, offenses: list[dict], facts: list[str]) -> dict:
+    sources = [narrative, *facts]
+    if _cfg()["provider"] == "mock":
+        res = {"intro": "피의자는 ( 피의자 성명·생년월일·주거 )이다.",
+               "items": [{"label": "가나다라마바"[i], "offense": o.get("name", ""), "law": f"{o.get('law', '')} {o.get('article', '')}",
+                          "text": f"피의자는 ( 범행 일시 )경 ( 범행 장소 )에서 {narrative.strip()} ( {o.get('name', '')}의 구성요건 )하였다.", "missing": ["범행 일시", "범행 장소"]}
+                         for i, o in enumerate(offenses)],
+               "questions": ["(시험 모드) 실제 AI 가 아닌 시험용 응답입니다."]}
+    else:
+        user = ("[정황]\n" + narrative + "\n\n[죄명]\n" + "\n".join(f"- {o.get('name')} ({o.get('law', '')} {o.get('article', '')})" for o in offenses)
+                + ("\n\n[이미 입력된 사실]\n" + "\n".join(f"- {f}" for f in facts) if facts else ""))
+        res = chat_json(FACTS_SYSTEM + "\n\n" + LEGAL_GUIDE, user, timeout=90)
+    items = []
+    for it in res.get("items", [])[:6]:
+        text = _fix_blanks(str(it.get("text", "")).strip(), it.get("missing", []))
+        if not text:
+            continue
+        items.append({"label": str(it.get("label", "")).strip(" .") or "가", "offense": str(it.get("offense", "")), "law": str(it.get("law", "")),
+                      "text": text, "missing": [str(m) for m in it.get("missing", [])][:10],
+                      "warnings": [w for w in check_grounding(text, sources, _legal_words()) if w["kind"] in ("number", "word")]})
+    intro = _fix_blanks(str(res.get("intro", "")).strip(), ["피의자 성명·생년월일·주거"])
+    return {"intro": intro, "items": items, "questions": [str(q) for q in res.get("questions", [])][:8], "model": _cfg()["model"]}
+
+
+_BLANK_WORDS = re.compile(r"일시|시각|장소|성명|생년월일|주거|금액|물품|물건|가맹점|상호|횟수|방법|경위|불상|확인|내용|품명|수량")
+
+
+def _fix_blanks(text: str, missing) -> str:
+    """'(일시)' 처럼 붙여 쓴 빈칸을 앱 형식 '( 일시 )' 로. '(20세, 직업)' 같은 설명 괄호는 그대로 둔다."""
+    miss = {str(m).strip() for m in (missing or [])}
+
+    def fix(m):
+        inner = m.group(1).strip()
+        if not inner:
+            return "(          )"
+        if inner in miss or (_BLANK_WORDS.search(inner) and not re.search(r"\d", inner) and len(inner) <= 25):
+            return f"( {inner} )"
+        return m.group(0)
+    text = re.sub(r"\(([^()]*)\)", fix, text)
+    return re.sub(r"(\( [^()]* \)) (을|를|이|가|은|는|의|에게|에서|에|으로|로|과|와)(?![가-힣])", r"\1\2", text)
+
+
+_LEGAL_WORDS: set | None = None
+
+
+def _legal_words() -> set:
+    """지시문·죄명표에 나오는 법률 문체 낱말 (구성요건 표현은 '지어낸 사실'로 보지 않는다)"""
+    global _LEGAL_WORDS
+    if _LEGAL_WORDS is None:
+        _LEGAL_WORDS = set(_words(FACTS_SYSTEM + LEGAL_GUIDE)) | {"항과", "같이", "가항", "나항", "가져가", "가지고", "아니하고", "교부", "교부받았", "행세", "속은", "속여", "기망", "로부터", "으로부터", "위와", "항과"}
+    return _LEGAL_WORDS

@@ -1,5 +1,5 @@
 // 오프라인 캐시 (NFR-02). 캐시를 먼저 보여주고 백그라운드에서 갱신한다.
-const CACHE = 'sis-v0.6.0';
+const CACHE = 'sis-v0.7.0';
 const CORE = ['./', 'index.html', 'app.js', 'engine.js', 'classify.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', '../schema/index.json'];
 
 self.addEventListener('install', (e) => {

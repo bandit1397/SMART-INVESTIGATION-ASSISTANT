@@ -572,6 +572,14 @@ function viewDraft() {
       !res.canFinalize ? h('div', { class: 'muted', style: 'margin-top:4px' }, `확정 불가 — 차단 ${res.fired.block.length}건, 누락 항목 ${nMiss}건`) : null,
       h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => go('check') }, '검증 결과 보기'))));
   }
+  if (c.narrativeFacts) {
+    frag.append(h('div', { class: 'card hl' },
+      h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, '📝 정황으로 작성한 범죄사실'), h('span', { class: 'spacer' }),
+        h('button', { class: 'btn small', onclick: () => copyText(c.narrativeFacts.text) }, '복사'),
+        confirmButton('지우기', () => { delete c.narrativeFacts; touch(); renderView(); })),
+      h('div', { class: 'muted', style: 'margin:4px 0' }, `${c.narrativeFacts.model ? `✨ ${c.narrativeFacts.model}` : '규칙'}로 작성 · 말한 정황만 사용 · ( )는 채워야 할 구성요건. 아래 항목별 초안과 비교해 확인하세요.`),
+      highlightBlanks(c.narrativeFacts.text)));
+  }
   for (const d of c.documents) {
     const card = h('div', { class: 'card' },
       h('div', { class: 'row' }, h('div', { style: 'font-weight:800;font-size:17px' }, shown[d].title), h('span', { class: 'spacer' }),
@@ -1216,7 +1224,7 @@ function findOffenseCard() {
     h('div', { class: 'q-actions' }, h('button', { class: 'btn primary', onclick: async (e) => {
       findText = ta.value.trim();
       if (!findText) return toast('정황을 말하거나 입력하세요');
-      findSel.clear();
+      findSel.clear(); factsDraft = null;
       const rule = guessOffenses(findText);
       findRes = { source: 'rule', candidates: rule.map(ruleCandidate), questions: [], note: '' };
       if (ai.ok) {
@@ -1224,7 +1232,7 @@ function findOffenseCard() {
         try {
           const known = schema.index.offenses.map((id) => { const o = schema.offenses[id]; return { id, name: o.name, law: o.law.name, article: o.law.article, elements: (o.elements || []).map((x) => x.label) }; });
           const slots = Object.values(schema.slotDefs).filter((d) => /^(offense|victim|suspect)\./.test(d.id) && d.id !== 'offense.ids').map((d) => ({ id: d.id, label: d.label }));
-          const r = await postJSON('/api/ai/offense', { narrative: findText, known, slots });
+          const r = await postJSON('/api/ai/offense', { narrative: findText, known, slots, hints: rule.map((g) => `${g.name || schema.offenses[g.id]?.name} — ${g.why}`) });
           if (r.candidates?.length) findRes = { source: 'ai', model: r.model, candidates: r.candidates, questions: r.questions || [], note: r.note || '' };
           else findRes.questions = r.questions || [];
         } catch (err) { toast(`AI 실패 — 규칙으로 찾은 결과를 보여 드립니다 (${err.message})`); }
@@ -1262,6 +1270,14 @@ function findResults() {
   });
   if (findRes.questions.length) wrap.append(h('div', { class: 'rule warn' }, h('div', { style: 'font-weight:700' }, '확인할 점'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, findRes.questions.map((q) => h('li', {}, q)))));
   if (findRes.note) wrap.append(h('div', { class: 'muted' }, findRes.note));
+  wrap.append(h('button', { class: 'btn block-w', style: 'margin-top:10px', onclick: async (e) => {
+    const chosen = [...findSel].sort().map((i) => findRes.candidates[i]).filter(Boolean);
+    if (!chosen.length) return toast('죄명을 하나 이상 고르세요');
+    e.target.disabled = true; e.target.textContent = ai.ok ? '✨ 범죄사실 작성 중…' : '작성 중…';
+    try { factsDraft = await makeFactsDraft(findText, chosen); } catch (err) { toast(`작성 실패: ${err.message}`); }
+    renderView();
+  } }, ai.ok ? '📝 고른 죄명으로 범죄사실 바로 작성 (✨ AI)' : '📝 고른 죄명으로 범죄사실 바로 작성'));
+  if (factsDraft) wrap.append(factsDraftCard(factsDraft));
   wrap.append(h('div', { class: 'muted', style: 'margin:10px 0 6px' }, '작성할 서류는 아래 “새 사건”에서 고른 서류로 만듭니다.'),
     h('button', { class: 'btn primary block-w', onclick: () => {
       const chosen = [...findSel].sort().map((i) => findRes.candidates[i]).filter(Boolean);
@@ -1275,11 +1291,13 @@ function findResults() {
         customs[id] = customOffense(id, cd);
       }
       createCase(Object.keys(DOC_NAMES).filter((d) => newDocs.has(d)), ids, {}, undefined, customs);
+      if (factsDraft) { cur().narrativeFacts = { text: factsDraftText(factsDraft), model: factsDraft.model, narrative: findText, at: Date.now() }; touch(); }
+      factsDraft = null;
       // 말한 정황을 그대로 항목 찾기로 넘긴다 (확인 후 저장)
       speakText = findText; speakOpen = true;
       speakCands = classifyNarrative(findText, { now: new Date() });
       if (!speakCands.filter((x) => x.id !== '_note').length) speakCands = null;
-      findText = ''; findRes = null; findSel.clear();
+      findText = ''; findRes = null; findSel.clear(); factsDraft = null;
       go('ask');
     } }, '고른 죄명으로 사건 만들기 →'));
   return wrap;
@@ -1294,4 +1312,74 @@ function customOffense(id, cd) {
     flags: {}, elements: els,
     fact_template: cd.fact_template || `피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에서 {offense.motive} {offense.method:${cd.name}의 범행 행위 — 문장 끝까지 적으세요}.`,
   };
+}
+
+// ---------- 정황 → 범죄사실 바로 작성 ----------
+let factsDraft = null; // { intro, items:[{label, offense, law, text, missing, warnings}], questions, model }
+
+async function makeFactsDraft(narrative, chosen) {
+  const offenses = chosen.map((cd) => ({ name: cd.name, law: cd.law, article: cd.article }));
+  if (ai.ok) {
+    const r = await postJSON('/api/ai/facts', { narrative, offenses, facts: [] });
+    if (r.items?.length) return r;
+  }
+  return ruleFactsDraft(narrative, chosen);
+}
+
+/** AI 없이: 말한 정황을 항목으로 나눠 죄명별 문장 틀에 넣는다 */
+function ruleFactsDraft(narrative, chosen) {
+  const slots = {};
+  for (const x of classifyNarrative(narrative, { now: new Date() })) {
+    const def = schema.slotDefs[x.id];
+    if (!def || x.id === '_note') continue;
+    const entry = { value: x.value, source: x.source || defaultSource(x.id) };
+    if (def.type === 'list:text') slots[x.id] = [...(slots[x.id] || []), entry];
+    else if (!slots[x.id]) slots[x.id] = entry;
+  }
+  const items = chosen.map((cd, i) => {
+    const id = cd.known_id && schema.offenses[cd.known_id] ? cd.known_id : `custom_${cd.name.replace(/\s/g, '')}`;
+    const customs = schema.offenses[id] ? {} : { [id]: customOffense(id, cd) };
+    const tmp = { documents: ['crime_facts'], offenses: [id], customOffenses: customs, slots };
+    const sec = render(schema, tmp).crime_facts.sections.find((x) => x.id === 'facts');
+    return { label: '가나다라마바'[i], offense: cd.name, law: `${cd.law} ${cd.article}`, text: finalizeParts(sec.text, 'label').map((p) => p.text).join(''), missing: [], warnings: [] };
+  });
+  const tmp = { documents: ['crime_facts'], offenses: [], slots };
+  const intro = finalizeParts(render(schema, tmp).crime_facts.sections.find((x) => x.id === 'intro')?.text || '', 'label').map((p) => p.text).join('') || '피의자는 ( 피의자 성명·생년월일·주거 )이다.';
+  return { intro, items, questions: ['AI 없이 규칙으로 만든 문장입니다. 구성요건에 맞는 법률 문체(예: “이를 횡령하였다”)는 직접 다듬거나 AI 를 켜세요.'], model: '' };
+}
+
+function factsDraftText(fd) {
+  const multi = fd.items.length > 1;
+  return [fd.intro, ...fd.items.map((it) => (multi ? `${it.label}. ${it.offense}${it.law ? ` (${it.law})` : ''}\n${it.text}` : it.text))].filter(Boolean).join('\n\n');
+}
+
+/** ( 빈칸 ) 을 노랗게 */
+function highlightBlanks(text, extraMarks = []) {
+  const pre = h('pre', { class: 'draft' });
+  const marks = extraMarks.filter(Boolean).map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`(\\( [^()]*? \\))${marks.length ? `|(${marks.join('|')})` : ''}`, 'g');
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    pre.append(text.slice(last, m.index), m[1] ? h('span', { class: 'blank' }, m[0]) : h('mark', { class: 'ai-new' }, m[0]));
+    last = re.lastIndex;
+  }
+  pre.append(text.slice(last));
+  return pre;
+}
+
+function factsDraftCard(fd) {
+  const text = factsDraftText(fd);
+  const warns = fd.items.flatMap((it) => it.warnings || []);
+  const nBlank = (text.match(/\( [^()]*? \)/g) || []).length;
+  return h('div', { class: 'card hl ai-review' },
+    h('div', { class: 'row' }, h('div', { style: 'font-weight:800' }, '📝 범죄사실 초안'), h('span', { class: 'spacer' }),
+      h('button', { class: 'btn small', onclick: () => copyText(text) }, '복사')),
+    h('div', { class: 'muted', style: 'margin:4px 0' }, `${fd.model ? `✨ ${fd.model}` : '규칙'} · 빈칸 ${nBlank}개 · 말한 정황에 없는 사실은 ( )로 남겼습니다.`),
+    highlightBlanks(text, warns.map((w) => w.text)),
+    warns.length ? h('div', { class: 'rule block', style: 'margin:8px 0' }, h('div', { style: 'font-weight:700' }, `정황에 없던 내용 ${warns.length}건 — 노란 표시를 확인하세요`),
+      h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, warns.map((w) => h('li', {}, w.message)))) : null,
+    fd.items.some((it) => it.missing?.length) ? h('div', { class: 'rule warn', style: 'margin:8px 0' }, h('div', { style: 'font-weight:700' }, '빠진 구성요건'),
+      h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, fd.items.filter((it) => it.missing?.length).map((it) => h('li', {}, `${it.label}. ${it.offense}: ${it.missing.join(', ')}`)))) : null,
+    fd.questions?.length ? h('div', { class: 'muted' }, h('div', { style: 'font-weight:700' }, '확인할 점'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' }, fd.questions.map((q) => h('li', {}, q)))) : null,
+    h('div', { class: 'muted', style: 'margin-top:6px' }, '아래 [고른 죄명으로 사건 만들기]를 누르면 이 초안도 사건에 함께 저장됩니다.'));
 }
