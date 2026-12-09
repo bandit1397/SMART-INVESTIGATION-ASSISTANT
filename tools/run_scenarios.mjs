@@ -34,6 +34,11 @@ for (const name of schema.index.scenarios) {
     const got = res.questions.slice(0, sc.expected.first_questions.length).map((q) => q.question);
     if (got.join('\n') !== sc.expected.first_questions.join('\n')) errs.push(`first_questions:\n  기대 ${JSON.stringify(sc.expected.first_questions)}\n  결과 ${JSON.stringify(got)}`);
   }
+  if (sc.expected.rule_questions) {
+    const got = res.queue.filter((q) => q.kind === 'block' || q.kind === 'warn').map((q) => q.key);
+    if (!sameSet(got, sc.expected.rule_questions)) errs.push(`rule_questions: 기대 [${sc.expected.rule_questions}] / 결과 [${got}]`);
+  }
+  if (sc.expected.queue_first && res.queue[0]?.key !== sc.expected.queue_first) errs.push(`queue_first: 기대 ${sc.expected.queue_first} / 결과 ${res.queue[0]?.key}`);
   const drafts = render(schema, c);
   const allMissingEmpty = Object.values(sc.expected.missing).every((l) => l.length === 0);
   if (allMissingEmpty) {
@@ -45,7 +50,7 @@ for (const name of schema.index.scenarios) {
   const ok = errs.length === 0;
   if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${sc.id}  ${sc.title}`);
-  console.log(`      질문 ${res.questions.length}개 · 차단 ${res.fired.block.length} · 경고 ${res.fired.warn.length} · 안내 ${res.fired.info.length} · 확정가능 ${res.canFinalize ? '예' : '아니오'}`);
+  console.log(`      필수 ${res.questions.length} · 검토 ${res.queue.filter((q) => q.kind === 'block' || q.kind === 'warn').length} · 보완 ${res.optional.length} · 차단 ${res.fired.block.length} · 경고 ${res.fired.warn.length} · 안내 ${res.fired.info.length} · 확정가능 ${res.canFinalize ? '예' : '아니오'}`);
   errs.forEach((e) => console.log(`      ✗ ${e}`));
   if (showRender) {
     for (const [doc, r] of Object.entries(drafts)) console.log(`\n----- ${r.title} -----\n${toPlainText(r)}\n`);

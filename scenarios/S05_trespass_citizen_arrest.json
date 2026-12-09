@@ -3,51 +3,194 @@
   "title": "주거침입 — 이웃 주민(사인) 체포 후 인도, 준현행범",
   "purpose": "사인 체포 인도 일시 누락 차단, 관찰란에 진술 혼입 차단, 본인 진술 신원확인 경고 확인",
   "fictional": true,
-  "documents": ["crime_facts", "arrest_report"],
-  "offenses": ["trespass"],
+  "documents": [
+    "crime_facts",
+    "arrest_report"
+  ],
+  "offenses": [
+    "trespass"
+  ],
   "narrative": "밤 9시 10분 신고. 집에 왔더니 모르는 남자가 거실에 있어서 소리 질렀더니 도망갔고, 옆집 사람이 쫓아가서 골목에서 붙잡았대. 9시 18분 도착해서 옆집 사람한테 넘겨받았어. 신분증이 없어서 이름은 본인이 말한 걸로 적었어. 피해자가 서랍이 열려 있었다고 했어.",
   "slots": {
-    "report.received_at": { "value": "2026-12-09T21:10", "source": "document" },
-    "report.channel": { "value": "112신고", "source": "document" },
-    "report.content": { "value": "집에 모르는 사람이 들어와 있었다. 이웃이 붙잡고 있다", "source": "statement:reporter" },
-    "report.arrived_at": { "value": "2026-12-09T21:18", "source": "observed" },
-    "scene.on_arrival": { "value": "이웃 주민 강가명이 골목에서 피의자의 팔을 붙잡고 있었다", "source": "observed" },
-    "scene.observations": [ { "value": "피해자 주거 현관문이 잠기지 않은 상태", "source": "observed" }, { "value": "피해자가 '안방 서랍이 열려 있었다'고 말함", "source": "statement:victim" } ],
-    "suspect.name": { "value": "남가명", "source": "statement:suspect" },
-    "suspect.residence_fixed": { "value": "확인 불가", "source": "observed" },
-    "suspect.identified_by": { "value": "본인 진술", "source": "observed" },
-    "victim.name": { "value": "류가명", "source": "document" },
-    "offense.ids": { "value": ["trespass"], "source": "observed" },
-    "offense.occurred_at": { "value": "2026-12-09T21:05", "source": "statement:victim" },
-    "offense.place": { "value": "가상시 가상구 가상로 3, 101호 피해자의 주거", "source": "observed" },
-    "offense.target": { "value": "피해자 류가명의 주거", "source": "observed" },
-    "offense.method": { "value": "잠기지 않은 현관문을 열고 거실까지 들어가", "source": "statement:victim" },
-    "statements.victim": { "value": "귀가하니 모르는 남자가 거실에 서 있었다. 출입을 허락한 적 없다", "source": "statement:victim" },
-    "statements.witness": { "value": "이웃 강가명: 비명을 듣고 나와 보니 남자가 뛰어나와 쫓아가 골목에서 붙잡았다", "source": "statement:witness" },
-    "statements.suspect": { "value": "술에 취해 집을 잘못 찾아 들어갔다", "source": "statement:suspect" },
-    "statements.suspect_favorable": { "value": "피의자는 주취로 집을 착각하였다고 주장함", "source": "statement:suspect" },
-    "arrest.arrested_at": { "value": "2026-12-09T21:12", "source": "statement:witness" },
-    "arrest.place": { "value": "가상시 가상구 가상로 3 인근 골목", "source": "statement:witness" },
-    "arrest.arrester": { "value": "사인(일반인)", "source": "observed" },
-    "arrest.handover_from": { "value": "이웃 주민 강가명", "source": "observed" },
-    "arrest.flagrant_type": { "value": "준현행범 1호(범인으로 불리며 추적)", "source": "observed" },
-    "arrest.flagrant_basis": { "value": "피해자가 소리치자 도주하였고 이웃 주민이 계속 추적하여 붙잡았다", "source": "statement:witness" },
-    "arrest.identification_basis": { "value": "이웃 주민이 피해자 주거에서 뛰어나오는 피의자를 놓치지 않고 추적하였고, 피해자가 현장에서 피의자를 지목하였다", "source": "statement:witness" },
-    "arrest.flight_risk_facts": [ { "value": "피해자가 소리치자 약 100m 도주하였다", "source": "statement:witness" }, { "value": "주거를 묻자 답변을 거부하였다", "source": "observed" } ],
+    "report.received_at": {
+      "value": "2026-12-09T21:10",
+      "source": "document"
+    },
+    "report.channel": {
+      "value": "112신고",
+      "source": "document"
+    },
+    "report.content": {
+      "value": "집에 모르는 사람이 들어와 있었다. 이웃이 붙잡고 있다",
+      "source": "statement:reporter"
+    },
+    "report.arrived_at": {
+      "value": "2026-12-09T21:18",
+      "source": "observed"
+    },
+    "scene.on_arrival": {
+      "value": "이웃 주민 강가명이 골목에서 피의자의 팔을 붙잡고 있었다",
+      "source": "observed"
+    },
+    "scene.observations": [
+      {
+        "value": "피해자 주거 현관문이 잠기지 않은 상태",
+        "source": "observed"
+      },
+      {
+        "value": "피해자가 '안방 서랍이 열려 있었다'고 말함",
+        "source": "statement:victim"
+      }
+    ],
+    "suspect.name": {
+      "value": "남가명",
+      "source": "statement:suspect"
+    },
+    "suspect.residence_fixed": {
+      "value": "확인 불가",
+      "source": "observed"
+    },
+    "suspect.identified_by": {
+      "value": "본인 진술",
+      "source": "observed"
+    },
+    "victim.name": {
+      "value": "류가명",
+      "source": "document"
+    },
+    "offense.ids": {
+      "value": [
+        "trespass"
+      ],
+      "source": "observed"
+    },
+    "offense.occurred_at": {
+      "value": "2026-12-09T21:05",
+      "source": "statement:victim"
+    },
+    "offense.place": {
+      "value": "가상시 가상구 가상로 3, 101호 피해자의 주거",
+      "source": "observed"
+    },
+    "offense.target": {
+      "value": "피해자 류가명의 주거",
+      "source": "observed"
+    },
+    "offense.method": {
+      "value": "잠기지 않은 현관문을 열고 거실까지 들어가",
+      "source": "statement:victim"
+    },
+    "statements.victim": {
+      "value": "귀가하니 모르는 남자가 거실에 서 있었다. 출입을 허락한 적 없다",
+      "source": "statement:victim"
+    },
+    "statements.witness": {
+      "value": "이웃 강가명: 비명을 듣고 나와 보니 남자가 뛰어나와 쫓아가 골목에서 붙잡았다",
+      "source": "statement:witness"
+    },
+    "statements.suspect": {
+      "value": "술에 취해 집을 잘못 찾아 들어갔다",
+      "source": "statement:suspect"
+    },
+    "statements.suspect_favorable": {
+      "value": "피의자는 주취로 집을 착각하였다고 주장함",
+      "source": "statement:suspect"
+    },
+    "arrest.arrested_at": {
+      "value": "2026-12-09T21:12",
+      "source": "statement:witness"
+    },
+    "arrest.place": {
+      "value": "가상시 가상구 가상로 3 인근 골목",
+      "source": "statement:witness"
+    },
+    "arrest.arrester": {
+      "value": "사인(일반인)",
+      "source": "observed"
+    },
+    "arrest.handover_from": {
+      "value": "이웃 주민 강가명",
+      "source": "observed"
+    },
+    "arrest.flagrant_type": {
+      "value": "준현행범 1호(범인으로 불리며 추적)",
+      "source": "observed"
+    },
+    "arrest.flagrant_basis": {
+      "value": "피해자가 소리치자 도주하였고 이웃 주민이 계속 추적하여 붙잡았다",
+      "source": "statement:witness"
+    },
+    "arrest.identification_basis": {
+      "value": "이웃 주민이 피해자 주거에서 뛰어나오는 피의자를 놓치지 않고 추적하였고, 피해자가 현장에서 피의자를 지목하였다",
+      "source": "statement:witness"
+    },
+    "arrest.flight_risk_facts": [
+      {
+        "value": "피해자가 소리치자 약 100m 도주하였다",
+        "source": "statement:witness"
+      },
+      {
+        "value": "주거를 묻자 답변을 거부하였다",
+        "source": "observed"
+      }
+    ],
     "arrest.evidence_destruction_facts": [],
-    "arrest.resistance": { "value": "저항 없음", "source": "observed" },
-    "rights.notified_at": { "value": "2026-12-09T21:20", "source": "observed" },
-    "rights.notified_place": { "value": "가상로 3 인근 골목", "source": "observed" },
-    "rights.notified_by": { "value": "경장 조가명", "source": "observed" },
-    "rights.items": { "value": ["범죄사실 요지", "체포 이유", "변호인 선임권", "변명 기회", "진술거부권"], "source": "observed" },
-    "post.notified_person": { "value": "피의자의 형(피의자 지정)", "source": "observed" },
-    "post.notified_at": { "value": "2026-12-09T22:00", "source": "observed" }
+    "arrest.resistance": {
+      "value": "저항 없음",
+      "source": "observed"
+    },
+    "rights.notified_at": {
+      "value": "2026-12-09T21:20",
+      "source": "observed"
+    },
+    "rights.notified_place": {
+      "value": "가상로 3 인근 골목",
+      "source": "observed"
+    },
+    "rights.notified_by": {
+      "value": "경장 조가명",
+      "source": "observed"
+    },
+    "rights.items": {
+      "value": [
+        "범죄사실 요지",
+        "체포 이유",
+        "변호인 선임권",
+        "변명 기회",
+        "진술거부권"
+      ],
+      "source": "observed"
+    },
+    "post.notified_person": {
+      "value": "피의자의 형(피의자 지정)",
+      "source": "observed"
+    },
+    "post.notified_at": {
+      "value": "2026-12-09T22:00",
+      "source": "observed"
+    }
   },
   "expected": {
-    "missing": { "crime_facts": [], "arrest_report": ["handover"] },
-    "block": ["A08_PRIVATE_HANDOVER", "C02_OBSERVED_ONLY"],
-    "warn": ["C06_ID_BY_STATEMENT"],
-    "info": ["A10_DEADLINE_48H"],
-    "note": "관찰란의 피해자 진술('서랍이 열려 있었다')은 진술란으로 이동하도록 안내. 서랍 개방 정황이 있으므로 절도 미수 등 추가 죄명 검토 여지는 수사관 판단."
+    "missing": {
+      "crime_facts": [],
+      "arrest_report": [
+        "handover"
+      ]
+    },
+    "block": [
+      "A08_PRIVATE_HANDOVER",
+      "C02_OBSERVED_ONLY"
+    ],
+    "warn": [
+      "C06_ID_BY_STATEMENT"
+    ],
+    "info": [
+      "A10_DEADLINE_48H"
+    ],
+    "note": "관찰란의 피해자 진술('서랍이 열려 있었다')은 진술란으로 이동하도록 안내. 서랍 개방 정황이 있으므로 절도 미수 등 추가 죄명 검토 여지는 수사관 판단.",
+    "rule_questions": [
+      "rule:C02_OBSERVED_ONLY",
+      "rule:C06_ID_BY_STATEMENT"
+    ]
   }
 }

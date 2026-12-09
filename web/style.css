@@ -149,3 +149,16 @@ details.group > .body { padding: 0 14px 10px; }
 
 .done { text-align: center; padding: 26px 14px; }
 .done .big { font-size: 40px; }
+
+/* 질문 종류 */
+.qsum { display: flex; gap: 6px; margin-bottom: 10px; }
+.pill.warnp { background: rgba(255,181,71,.16); color: var(--warn); }
+.ktag { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; margin-right: 4px; }
+.ktag.block { background: var(--block); color: #fff; }
+.ktag.req { background: var(--accent); color: var(--accent-ink); }
+.ktag.warn { background: var(--warn); color: #3a2500; }
+.ktag.opt { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+.card.q-block { border-color: var(--block); }
+.card.q-warn { border-color: var(--warn); }
+.card.q-opt { border-color: var(--line); }
+.q-actions .btn:not(.primary) { font-size: 14px; }

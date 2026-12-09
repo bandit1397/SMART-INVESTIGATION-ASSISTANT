@@ -3,58 +3,226 @@
   "title": "노상 상해 — 쌍방폭행 주장 누락 + 상투적 체포 필요성 + 시간 경과",
   "purpose": "객관의무(유리한 진술) 차단, 상투 문구 경고, 시간적 접착성 경고 확인",
   "fictional": true,
-  "documents": ["crime_facts", "arrest_report", "dispatch_report"],
-  "offenses": ["injury"],
+  "documents": [
+    "crime_facts",
+    "arrest_report",
+    "dispatch_report"
+  ],
+  "offenses": [
+    "injury"
+  ],
   "narrative": "새벽 1시 12분 길에서 싸움 났다는 신고. 1시 25분 도착하니 피해자가 코피 흘리고 있었고 가해자는 이미 갔어. 인상착의 듣고 주변 수색해서 2시 30분에 근처 편의점 앞에서 찾아서 체포했어. 도주 우려 있음. 미란다 고지는 바로 했고 저항은 없었어.",
   "slots": {
-    "report.received_at": { "value": "2026-12-09T01:12", "source": "document" },
-    "report.channel": { "value": "112신고", "source": "document" },
-    "report.content": { "value": "길에서 남자 둘이 싸우고 있다", "source": "statement:reporter" },
-    "report.dispatch_ordered_at": { "value": "2026-12-09T01:13", "source": "document" },
-    "report.arrived_at": { "value": "2026-12-09T01:25", "source": "observed" },
-    "report.officers": [ { "value": "가상지구대 경사 서가명", "source": "observed" } ],
-    "scene.on_arrival": { "value": "피해자가 코피를 흘리며 길가에 앉아 있었고 가해자는 현장에 없었다", "source": "observed" },
-    "scene.observations": [ { "value": "피해자의 코에서 출혈, 코 부위 부종", "source": "observed" } ],
-    "suspect.name": { "value": "장가명", "source": "document" },
-    "suspect.birth": { "value": "1992-07-15", "source": "document" },
-    "suspect.residence_fixed": { "value": "일정", "source": "document" },
-    "suspect.identified_by": { "value": "신분증", "source": "document" },
-    "suspect.relation_to_victim": { "value": "모르는 사이", "source": "statement:victim" },
-    "victim.name": { "value": "문가명", "source": "document" },
-    "victim.injury": { "value": "코 부위 출혈 및 부종(골절 의심)", "source": "observed" },
-    "victim.medical": { "value": "119로 가상병원 이송", "source": "observed" },
-    "offense.ids": { "value": ["injury"], "source": "observed" },
-    "offense.occurred_at": { "value": "2026-12-09T01:10", "source": "statement:victim" },
-    "offense.place": { "value": "가상시 가상구 가상로 77 앞 인도", "source": "statement:victim" },
-    "offense.target": { "value": "피해자 문가명", "source": "statement:victim" },
-    "offense.motive": { "value": "어깨가 부딪쳤다는 이유로 시비가 되어", "source": "statement:victim" },
-    "offense.method": { "value": "주먹으로 피해자의 얼굴을 2회 때려", "source": "statement:victim" },
-    "statements.victim": { "value": "모르는 남자가 어깨를 부딪쳤다며 시비하다 주먹으로 얼굴을 두 번 때렸다", "source": "statement:victim" },
-    "statements.witness": { "value": "행인 배가명: 회색 패딩 입은 남자가 때리고 편의점 쪽으로 걸어갔다", "source": "statement:witness" },
-    "statements.suspect": { "value": "저 사람이 먼저 내 멱살을 잡아서 뿌리치다 맞은 것이다", "source": "statement:suspect" },
-    "evidence.list": [ { "value": "인근 상가 CCTV 위치 확인(영상 확보 요청 예정)", "source": "observed" } ],
-    "arrest.arrested_at": { "value": "2026-12-09T02:30", "source": "observed" },
-    "arrest.place": { "value": "가상시 가상구 가상로 90 가상편의점 앞", "source": "observed" },
-    "arrest.arrester": { "value": "경찰관", "source": "observed" },
-    "arrest.flagrant_type": { "value": "현행범(실행 직후)", "source": "observed" },
-    "arrest.flagrant_basis": { "value": "범행 현장 인근에서 목격자가 말한 인상착의와 일치하는 피의자를 발견하였다", "source": "observed" },
-    "arrest.identification_basis": { "value": "목격자 진술 인상착의(회색 패딩)와 일치하고, 피의자 손등에 혈흔이 있었다", "source": "observed" },
-    "arrest.flight_risk_facts": [ { "value": "도주 우려가 있음", "source": "observed" } ],
+    "report.received_at": {
+      "value": "2026-12-09T01:12",
+      "source": "document"
+    },
+    "report.channel": {
+      "value": "112신고",
+      "source": "document"
+    },
+    "report.content": {
+      "value": "길에서 남자 둘이 싸우고 있다",
+      "source": "statement:reporter"
+    },
+    "report.dispatch_ordered_at": {
+      "value": "2026-12-09T01:13",
+      "source": "document"
+    },
+    "report.arrived_at": {
+      "value": "2026-12-09T01:25",
+      "source": "observed"
+    },
+    "report.officers": [
+      {
+        "value": "가상지구대 경사 서가명",
+        "source": "observed"
+      }
+    ],
+    "scene.on_arrival": {
+      "value": "피해자가 코피를 흘리며 길가에 앉아 있었고 가해자는 현장에 없었다",
+      "source": "observed"
+    },
+    "scene.observations": [
+      {
+        "value": "피해자의 코에서 출혈, 코 부위 부종",
+        "source": "observed"
+      }
+    ],
+    "suspect.name": {
+      "value": "장가명",
+      "source": "document"
+    },
+    "suspect.birth": {
+      "value": "1992-07-15",
+      "source": "document"
+    },
+    "suspect.residence_fixed": {
+      "value": "일정",
+      "source": "document"
+    },
+    "suspect.identified_by": {
+      "value": "신분증",
+      "source": "document"
+    },
+    "suspect.relation_to_victim": {
+      "value": "모르는 사이",
+      "source": "statement:victim"
+    },
+    "victim.name": {
+      "value": "문가명",
+      "source": "document"
+    },
+    "victim.injury": {
+      "value": "코 부위 출혈 및 부종(골절 의심)",
+      "source": "observed"
+    },
+    "victim.medical": {
+      "value": "119로 가상병원 이송",
+      "source": "observed"
+    },
+    "offense.ids": {
+      "value": [
+        "injury"
+      ],
+      "source": "observed"
+    },
+    "offense.occurred_at": {
+      "value": "2026-12-09T01:10",
+      "source": "statement:victim"
+    },
+    "offense.place": {
+      "value": "가상시 가상구 가상로 77 앞 인도",
+      "source": "statement:victim"
+    },
+    "offense.target": {
+      "value": "피해자 문가명",
+      "source": "statement:victim"
+    },
+    "offense.motive": {
+      "value": "어깨가 부딪쳤다는 이유로 시비가 되어",
+      "source": "statement:victim"
+    },
+    "offense.method": {
+      "value": "주먹으로 피해자의 얼굴을 2회 때려",
+      "source": "statement:victim"
+    },
+    "statements.victim": {
+      "value": "모르는 남자가 어깨를 부딪쳤다며 시비하다 주먹으로 얼굴을 두 번 때렸다",
+      "source": "statement:victim"
+    },
+    "statements.witness": {
+      "value": "행인 배가명: 회색 패딩 입은 남자가 때리고 편의점 쪽으로 걸어갔다",
+      "source": "statement:witness"
+    },
+    "statements.suspect": {
+      "value": "저 사람이 먼저 내 멱살을 잡아서 뿌리치다 맞은 것이다",
+      "source": "statement:suspect"
+    },
+    "evidence.list": [
+      {
+        "value": "인근 상가 CCTV 위치 확인(영상 확보 요청 예정)",
+        "source": "observed"
+      }
+    ],
+    "arrest.arrested_at": {
+      "value": "2026-12-09T02:30",
+      "source": "observed"
+    },
+    "arrest.place": {
+      "value": "가상시 가상구 가상로 90 가상편의점 앞",
+      "source": "observed"
+    },
+    "arrest.arrester": {
+      "value": "경찰관",
+      "source": "observed"
+    },
+    "arrest.flagrant_type": {
+      "value": "현행범(실행 직후)",
+      "source": "observed"
+    },
+    "arrest.flagrant_basis": {
+      "value": "범행 현장 인근에서 목격자가 말한 인상착의와 일치하는 피의자를 발견하였다",
+      "source": "observed"
+    },
+    "arrest.identification_basis": {
+      "value": "목격자 진술 인상착의(회색 패딩)와 일치하고, 피의자 손등에 혈흔이 있었다",
+      "source": "observed"
+    },
+    "arrest.flight_risk_facts": [
+      {
+        "value": "도주 우려가 있음",
+        "source": "observed"
+      }
+    ],
     "arrest.evidence_destruction_facts": [],
-    "arrest.resistance": { "value": "저항 없음", "source": "observed" },
-    "rights.notified_at": { "value": "2026-12-09T02:30", "source": "observed" },
-    "rights.notified_place": { "value": "가상편의점 앞", "source": "observed" },
-    "rights.notified_by": { "value": "경사 서가명", "source": "observed" },
-    "rights.items": { "value": ["범죄사실 요지", "체포 이유", "변호인 선임권", "변명 기회", "진술거부권"], "source": "observed" },
-    "post.notified_person": { "value": "피의자의 모(피의자 지정)", "source": "observed" },
-    "post.notified_at": { "value": "2026-12-09T03:10", "source": "observed" },
-    "post.other_actions": [ { "value": "피해자 119 인계", "source": "observed" }, { "value": "피의자 현행범 체포 후 지구대 연행", "source": "observed" } ]
+    "arrest.resistance": {
+      "value": "저항 없음",
+      "source": "observed"
+    },
+    "rights.notified_at": {
+      "value": "2026-12-09T02:30",
+      "source": "observed"
+    },
+    "rights.notified_place": {
+      "value": "가상편의점 앞",
+      "source": "observed"
+    },
+    "rights.notified_by": {
+      "value": "경사 서가명",
+      "source": "observed"
+    },
+    "rights.items": {
+      "value": [
+        "범죄사실 요지",
+        "체포 이유",
+        "변호인 선임권",
+        "변명 기회",
+        "진술거부권"
+      ],
+      "source": "observed"
+    },
+    "post.notified_person": {
+      "value": "피의자의 모(피의자 지정)",
+      "source": "observed"
+    },
+    "post.notified_at": {
+      "value": "2026-12-09T03:10",
+      "source": "observed"
+    },
+    "post.other_actions": [
+      {
+        "value": "피해자 119 인계",
+        "source": "observed"
+      },
+      {
+        "value": "피의자 현행범 체포 후 지구대 연행",
+        "source": "observed"
+      }
+    ]
   },
   "expected": {
-    "missing": { "crime_facts": [], "arrest_report": [], "dispatch_report": ["favorable"] },
-    "block": ["C03_FAVORABLE_MISSING"],
-    "warn": ["A03_TIME_GAP", "A07_NECESSITY_BOILERPLATE"],
-    "info": ["A10_DEADLINE_48H"],
-    "note": "피의자 진술('먼저 멱살을 잡혔다')이 있으므로 유리한 진술란에 쌍방폭행·정당방위 주장을 반영하도록 역질문해야 한다. 80분 경과 + 인상착의 추적 → 준현행범(제211조 제2항 제3호 '신체의 뚜렷한 흔적' 등) 검토 안내."
+    "missing": {
+      "crime_facts": [],
+      "arrest_report": [],
+      "dispatch_report": [
+        "favorable"
+      ]
+    },
+    "block": [
+      "C03_FAVORABLE_MISSING"
+    ],
+    "warn": [
+      "A03_TIME_GAP",
+      "A07_NECESSITY_BOILERPLATE"
+    ],
+    "info": [
+      "A10_DEADLINE_48H"
+    ],
+    "note": "피의자 진술('먼저 멱살을 잡혔다')이 있으므로 유리한 진술란에 쌍방폭행·정당방위 주장을 반영하도록 역질문해야 한다. 80분 경과 + 인상착의 추적 → 준현행범(제211조 제2항 제3호 '신체의 뚜렷한 흔적' 등) 검토 안내.",
+    "rule_questions": [
+      "rule:A03_TIME_GAP",
+      "rule:A07_NECESSITY_BOILERPLATE"
+    ]
   }
 }

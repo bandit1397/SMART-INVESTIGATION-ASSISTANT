@@ -24,7 +24,12 @@ export async function loadSchema(readJson) {
   for (const id of index.rules) rules[id] = await readJson(`rules/${id}.json`);
   const slotDefs = {};
   for (const g of caseModel.groups) for (const s of g.slots) slotDefs[s.id] = { ...s, group: g.id, groupLabel: g.label };
-  return { index, caseModel, documents, offenses, rules, slotDefs };
+  // 사건 진행 순서 (질문 정렬 기준)
+  const flow = index.flow ? await readJson(index.flow) : { stages: [] };
+  const slotOrder = {}, slotStage = {};
+  let n = 0;
+  for (const st of flow.stages) for (const sid of st.slots) { slotOrder[sid] = n++; slotStage[sid] = st.label; }
+  return { index, caseModel, documents, offenses, rules, slotDefs, flow, slotOrder, slotStage };
 }
 
 // ---------- 슬롯 값 ----------
@@ -137,8 +142,8 @@ export function itemResults(docId, ctx) {
       const match = it.match || 'all';
       const filled = match === 'any' ? each.some(Boolean) : each.every(Boolean);
       out.push({ docId, id: it.id, label: it.label, section: sec.id, sectionTitle: sec.title, slots: it.slots, match,
-        required, filled, missing: required && !filled, priority: it.priority ?? 3, question: it.question,
-        quick_answers: it.quick_answers || [], observed_only: !!it.observed_only });
+        required, optional: it.required === false || it.required == null, filled, missing: required && !filled,
+        priority: it.priority ?? 3, question: it.question, quick_answers: it.quick_answers || [], observed_only: !!it.observed_only });
     }
   }
   if (doc.include_offense_elements) {
@@ -146,7 +151,13 @@ export function itemResults(docId, ctx) {
     const baseMissing = new Set(out.filter((r) => r.missing).flatMap((r) => r.slots));
     for (const o of ctx.offenses) {
       for (const el of o.elements || []) {
-        if (el.required === false) continue;
+        if (el.required === false) {
+          const filled = el.slots.every((s) => isFilled(ctx.c, s));
+          out.push({ docId, id: `el:${o.id}.${el.id}`, label: `[${o.name}] ${el.label}`, section: 'elements', sectionTitle: '구성요건',
+            slots: el.slots, match: 'all', required: false, optional: true, filled, missing: false, priority: 4,
+            question: el.question, quick_answers: el.quick_answers || [], element: true });
+          continue;
+        }
         const unfilled = el.slots.filter((s) => !isFilled(ctx.c, s));
         const filled = unfilled.length === 0;
         const covered = !filled && unfilled.every((s) => baseMissing.has(s));
@@ -173,18 +184,25 @@ export function evaluate(schema, c) {
     progress[d] = { required: flat.length, filled: flat.filter((x) => x.filled).length };
   }
 
-  // 역질문: 우선순위 → 서류 순서 → 스키마 순서. 같은 슬롯 묶음은 한 번만 묻는다.
-  const qs = [], seen = new Set();
-  for (const d of c.documents || []) {
-    for (const r of flatten(docs[d])) {
-      if (!r.missing) continue;
-      const key = r.slots.slice().sort().join('|') || `${r.docId}.${r.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      qs.push(r);
+  // 역질문: 사건 진행 순서(flow) → 우선순위 → 서류·스키마 순서. 같은 슬롯 묶음은 한 번만 묻는다.
+  const slotKey = (r) => r.slots.slice().sort().join('|') || `${r.docId}.${r.id}`;
+  const collect = (pred) => {
+    const qs = [], seen = new Set();
+    for (const d of c.documents || []) {
+      for (const r of flatten(docs[d])) {
+        if (!pred(r)) continue;
+        const key = slotKey(r);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        qs.push(r);
+      }
     }
-  }
-  const questions = qs.map((q, i) => ({ q, i })).sort((x, y) => x.q.priority - y.q.priority || x.i - y.i).map((x) => x.q);
+    return sortByFlow(schema, qs);
+  };
+  const questions = collect((r) => r.missing).map((q) => ({ ...q, kind: 'required', key: `${q.docId}.${q.id}`, stage: stageOf(schema, q.slots) }));
+  const requiredSlots = new Set(questions.flatMap((q) => q.slots));
+  const optional = collect((r) => r.optional && !r.filled && !r.slots.every((s) => requiredSlots.has(s)))
+    .map((q) => ({ ...q, kind: 'optional', key: `opt:${q.docId}.${q.id}`, stage: stageOf(schema, q.slots) }));
 
   // 규칙
   const sets = new Set();
@@ -194,13 +212,41 @@ export function evaluate(schema, c) {
     if (!sets.has(sid)) continue;
     for (const rule of schema.rules[sid].rules) {
       if (evalCond(rule.when, ctx, rule.params || {})) {
-        fired[rule.severity].push({ id: rule.id, severity: rule.severity, message: fillMessage(rule.message, c, schema), ref: rule.ref });
+        fired[rule.severity].push({ id: rule.id, severity: rule.severity, message: fillMessage(rule.message, c, schema), ref: rule.ref, ask: rule.ask });
       }
     }
   }
 
+  // 검증 규칙 → 되묻기 질문 (필수 질문이 이미 같은 슬롯을 묻고 있으면 생략)
+  const ruleQ = (sev) => fired[sev].filter((r) => r.ask).map((r) => {
+    const slots = r.ask.slots === '$unconfirmed'
+      ? documentSlots(ctx).filter((id) => rawEntries(c.slots[id]).some((e) => e.source === 'unconfirmed'))
+      : r.ask.slots;
+    return { kind: sev === 'block' ? 'block' : 'warn', key: `rule:${r.id}`, ruleId: r.id, label: r.ask.title, question: r.ask.question,
+      message: r.message, ref: r.ref, slots, match: 'any', quick_answers: r.ask.quick_answers || [], stage: stageOf(schema, slots),
+      observed_only: slots.includes('scene.observations') };
+  }).filter((q) => q.slots.length && !q.slots.some((s) => requiredSlots.has(s)));
+  const blockQs = ruleQ('block'), warnQs = ruleQ('warn');
+
+  // 되묻기 대기열: 확정 차단 → 필수 누락(진행 순서) → 검토 필요 → 보완(선택)
+  const queue = [...blockQs, ...questions, ...warnQs, ...optional];
+
   const anyMissing = Object.values(missing).some((l) => l.length > 0);
-  return { docs, missing, progress, questions, fired, canFinalize: !anyMissing && fired.block.length === 0 };
+  return { docs, missing, progress, questions, optional, queue, fired, canFinalize: !anyMissing && fired.block.length === 0 };
+}
+
+function flowPos(schema, slots) {
+  const ps = slots.map((s) => schema.slotOrder?.[s]).filter((x) => x != null);
+  return ps.length ? Math.min(...ps) : 1e6;
+}
+function stageOf(schema, slots) {
+  const ps = slots.filter((s) => schema.slotOrder?.[s] != null).sort((a, b) => schema.slotOrder[a] - schema.slotOrder[b]);
+  return ps.length ? schema.slotStage[ps[0]] : '';
+}
+export function sortByFlow(schema, qs) {
+  return qs.map((q, i) => ({ q, i, p: flowPos(schema, q.slots) }))
+    .sort((x, y) => x.p - y.p || (x.q.priority ?? 3) - (y.q.priority ?? 3) || x.i - y.i)
+    .map((x) => x.q);
 }
 
 function fillMessage(msg, c, schema) {

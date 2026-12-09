@@ -1,0 +1,111 @@
+{
+  "$comment": "질문 순서 = 사건 진행 순서. 질문은 자기 슬롯 중 가장 앞선 슬롯의 위치로 정렬된다. 여기 없는 슬롯은 맨 뒤.",
+  "version": "0.1.0",
+  "stages": [
+    {
+      "id": "report",
+      "label": "1. 신고·출동",
+      "slots": [
+        "report.received_at",
+        "report.channel",
+        "report.content",
+        "report.code",
+        "report.dispatch_ordered_at",
+        "report.officers",
+        "report.arrived_at"
+      ]
+    },
+    {
+      "id": "scene",
+      "label": "2. 현장 상황",
+      "slots": [
+        "scene.on_arrival",
+        "scene.observations",
+        "evidence.list"
+      ]
+    },
+    {
+      "id": "people",
+      "label": "3. 관계인 진술",
+      "slots": [
+        "statements.victim",
+        "witness.list",
+        "statements.witness",
+        "statements.suspect",
+        "statements.suspect_favorable"
+      ]
+    },
+    {
+      "id": "facts",
+      "label": "4. 범죄사실(육하원칙)",
+      "slots": [
+        "suspect.name",
+        "offense.occurred_at",
+        "offense.place",
+        "victim.name",
+        "offense.target",
+        "offense.method",
+        "offense.weapon",
+        "offense.result",
+        "victim.injury",
+        "victim.medical",
+        "offense.motive"
+      ]
+    },
+    {
+      "id": "arrest",
+      "label": "5. 체포",
+      "slots": [
+        "arrest.identification_basis",
+        "arrest.flagrant_type",
+        "arrest.flagrant_basis",
+        "arrest.arrested_at",
+        "arrest.place",
+        "arrest.arrester",
+        "arrest.handover_from",
+        "arrest.handover_at",
+        "arrest.resistance",
+        "arrest.restraint",
+        "suspect.identified_by",
+        "suspect.residence_fixed",
+        "suspect.address",
+        "suspect.birth",
+        "suspect.occupation",
+        "suspect.condition",
+        "suspect.relation_to_victim"
+      ]
+    },
+    {
+      "id": "necessity",
+      "label": "6. 체포 필요성",
+      "slots": [
+        "arrest.flight_risk_facts",
+        "arrest.evidence_destruction_facts",
+        "arrest.other_necessity_facts"
+      ]
+    },
+    {
+      "id": "rights",
+      "label": "7. 권리 고지",
+      "slots": [
+        "rights.notified_at",
+        "rights.notified_place",
+        "rights.notified_by",
+        "rights.items",
+        "rights.response"
+      ]
+    },
+    {
+      "id": "post",
+      "label": "8. 조치",
+      "slots": [
+        "victim.punishment_wish",
+        "post.other_actions",
+        "post.medical",
+        "post.notified_person",
+        "post.notified_at",
+        "post.transfer"
+      ]
+    }
+  ]
+}

@@ -265,6 +265,7 @@
     "warn": [],
     "info": [
       "A10_DEADLINE_48H"
-    ]
+    ],
+    "rule_questions": []
   }
 }

@@ -208,7 +208,7 @@ function updateChrome() {
   status.append(h('span', { class: 'pill' }, `${fil}/${req}`));
   if (res.fired.block.length) status.append(h('span', { class: 'pill block' }, `차단 ${res.fired.block.length}`));
   else if (res.canFinalize) status.append(h('span', { class: 'pill ok' }, '확정 가능'));
-  setBadge('#badgeAsk', res.questions.length);
+  setBadge('#badgeAsk', pendingQueue(res, c).filter((q) => q.kind !== 'optional').length);
   setBadge('#badgeCheck', res.fired.block.length);
 }
 function setBadge(sel, n) { const b = $(sel); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('show', n > 0); }
@@ -241,7 +241,7 @@ function viewHome() {
       h('div', { class: 'muted', style: 'margin:6px 0 10px' },
         c.documents.map((d) => `${DOC_NAMES[d]} ${res.progress[d].filled}/${res.progress[d].required}`).join(' · ')),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => go('ask') }, res.questions.length ? `질문 ${res.questions.length}개 답하기` : '초안 보기'),
+        h('button', { class: 'btn primary', onclick: () => go('ask') }, res.questions.length ? `필수 질문 ${res.questions.length}개 답하기` : '질문·초안 보기'),
         h('button', { class: 'btn', onclick: () => go('input') }, '전체 입력'))));
   }
 
@@ -301,53 +301,98 @@ function confirmButton(label, action) {
 }
 
 // ---------- 화면: 질문 ----------
-const qKey = (q) => `${q.docId}.${q.id}`;
+// 되묻기 대기열(엔진 queue): 확정 차단 → 필수 누락(사건 진행 순서) → 검토 필요 → 보완(선택)
+const KIND = {
+  block: { tag: '확정 차단', cls: 'block', skip: '나중에', next: '저장하고 다시 검사' },
+  required: { tag: '필수', cls: 'req', skip: '건너뛰기', next: '저장하고 다음 →' },
+  warn: { tag: '검토 필요', cls: 'warn', skip: '이대로 유지(검토 완료)', next: '저장하고 다시 검사' },
+  optional: { tag: '보완(선택)', cls: 'opt', skip: '없음·건너뛰기', next: '저장하고 다음 →' },
+};
+let focusKey = null; // 검증 화면에서 특정 질문으로 이동할 때
+const acked = (c) => new Set(c.skipped || []); // 사건에 저장되는 '검토 완료·없음' 처리
+function ack(key) { const c = cur(); c.skipped = [...new Set([...(c.skipped || []), key])]; touch(); }
+function pendingQueue(res, c) {
+  const done = acked(c);
+  return res.queue.filter((q) => !skipped.has(q.key) && !(q.kind === 'warn' || q.kind === 'optional' ? done.has(q.key) : false));
+}
+
 function viewAsk() {
   const c = cur();
   const res = evaluate(schema, c);
-  const pending = res.questions.filter((q) => !skipped.has(qKey(q)));
+  let pending = pendingQueue(res, c);
+  if (focusKey) {
+    const f = res.queue.find((q) => q.key === focusKey);
+    if (f) pending = [f, ...pending.filter((q) => q.key !== focusKey)];
+    focusKey = null;
+  }
   const frag = h('div');
+  const counts = (list) => ({
+    must: list.filter((q) => q.kind === 'required' || q.kind === 'block').length,
+    review: list.filter((q) => q.kind === 'warn').length,
+    opt: list.filter((q) => q.kind === 'optional').length,
+  });
 
   if (!pending.length) {
+    const left = res.queue.length;
     frag.append(h('div', { class: 'card done' },
-      h('div', { class: 'big' }, res.questions.length ? '⏭' : '✅'),
-      h('p', { style: 'font-weight:700' }, res.questions.length ? `건너뛴 질문 ${res.questions.length}개가 남아 있습니다` : '필수 항목을 모두 채웠습니다'),
+      h('div', { class: 'big' }, left ? '⏭' : '✅'),
+      h('p', { style: 'font-weight:700' }, left ? `건너뛰거나 검토 완료한 질문 ${left}개` : '더 물어볼 내용이 없습니다'),
       h('div', { class: 'row', style: 'justify-content:center' },
-        res.questions.length ? h('button', { class: 'btn', onclick: () => { skipped = new Set(); renderView(); } }, '건너뛴 질문 다시 보기') : null,
-        h('button', { class: 'btn primary', onclick: () => go(res.fired.block.length ? 'check' : 'draft') },
-          res.fired.block.length ? `검증 결과 보기 (차단 ${res.fired.block.length})` : '초안 보기'))));
+        left ? h('button', { class: 'btn', onclick: () => { skipped = new Set(); c.skipped = []; touch(); renderView(); } }, '모두 다시 보기') : null,
+        h('button', { class: 'btn primary', onclick: () => go(res.canFinalize ? 'draft' : 'check') },
+          res.canFinalize ? '초안 보기' : `검증 결과 보기 (차단 ${res.fired.block.length})`))));
     return frag;
   }
 
   const q = pending[0];
-  const card = h('div', { class: 'card hl' });
+  const k = KIND[q.kind];
+  const n = counts(pending);
+  frag.append(h('div', { class: 'qsum' },
+    h('span', { class: 'pill block' }, `필수 ${n.must}`), h('span', { class: 'pill warnp' }, `검토 ${n.review}`), h('span', { class: 'pill' }, `보완 ${n.opt}`)));
+
+  const card = h('div', { class: `card hl q-${k.cls}` });
   card.append(
-    h('div', { class: 'q-meta' }, `${DOC_NAMES[q.docId]} · ${q.sectionTitle}  —  남은 질문 ${pending.length}`),
-    h('div', { class: 'q-label' }, q.label),
-    h('div', { class: 'q-text' }, q.question || `${q.label}을(를) 입력하세요.`));
+    h('div', { class: 'q-meta' }, h('span', { class: `ktag ${k.cls}` }, k.tag), ` ${q.stage || ''}${q.docId ? ` · ${DOC_NAMES[q.docId]}` : ''}`),
+    h('div', { class: 'q-label' }, q.label));
+  if (q.message) card.append(h('div', { class: `rule ${q.kind === 'block' ? 'block' : 'warn'}`, style: 'margin:6px 0 10px' }, q.message, q.ref ? h('div', { class: 'ref' }, `근거: ${q.ref}`) : null));
+  card.append(h('div', { class: 'q-text' }, q.question || `${q.label}을(를) 입력하세요.`));
   if (q.quick_answers?.length) {
     card.append(h('div', { class: 'chips', style: 'margin-bottom:8px' },
       q.quick_answers.map((qa) => h('button', { type: 'button', class: 'chip quick', onclick: () => applyQuick(q, qa, card) },
         typeof qa === 'string' ? qa : qa.label))));
   }
-  if (q.match === 'any' && q.slots.length > 1) card.append(h('div', { class: 'muted' }, '아래 중 하나 이상 입력'));
+  if (q.match === 'any' && q.slots.length > 1 && q.kind === 'required') card.append(h('div', { class: 'muted' }, '아래 중 하나 이상 입력'));
   const body = h('div');
-  for (const s of q.slots) body.append(slotEditor(s, { missing: !isFilled(c, s), observedOnly: q.observed_only }));
+  for (const s of q.slots) body.append(slotEditor(s, { missing: q.kind === 'required' && !isFilled(c, s), observedOnly: s === 'scene.observations' }));
   card.append(body);
+
+  const stillOpen = (r) => r.queue.some((x) => x.key === q.key);
   card.append(h('div', { class: 'q-actions' },
-    h('button', { class: 'btn', onclick: () => { skipped.add(qKey(q)); renderView(); } }, '건너뛰기'),
+    h('button', { class: 'btn', onclick: () => {
+      commitPending(card);
+      if (q.kind === 'warn' || q.kind === 'optional') ack(q.key); else skipped.add(q.key);
+      renderView(); window.scrollTo(0, 0);
+    } }, k.skip),
     h('button', { class: 'btn primary', onclick: () => {
       commitPending(card);
       const after = evaluate(schema, cur());
-      if (after.questions.some((x) => qKey(x) === qKey(q))) toast('아직 충족되지 않았습니다');
-      renderView();
-      window.scrollTo(0, 0);
-    } }, '저장하고 다음 →')));
+      if (stillOpen(after)) {
+        if (q.kind === 'optional') { ack(q.key); }
+        else if (q.kind === 'required') toast('아직 충족되지 않았습니다');
+        else if (q.kind === 'block') toast('아직 차단 사유가 남아 있습니다');
+        else toast('경고가 남아 있습니다. 문제없으면 [이대로 유지]');
+      } else toast(q.kind === 'block' || q.kind === 'warn' ? '해결되었습니다' : '저장했습니다');
+      renderView(); window.scrollTo(0, 0);
+    } }, k.next)));
   frag.append(card);
 
-  if (res.fired.block.length) {
-    frag.append(h('div', { class: 'rule block' }, h('div', { class: 'rid' }, `차단 ${res.fired.block.length}건`), res.fired.block[0].message,
-      h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => go('check') }, '검증 결과 보기'))));
+  // 다음에 물을 내용 미리보기
+  const nextUp = pending.slice(1, 4);
+  if (nextUp.length) {
+    frag.append(h('div', { class: 'card' }, h('h3', {}, '다음 질문'),
+      nextUp.map((x) => h('div', { class: 'row', style: 'padding:4px 0' },
+        h('span', { class: `ktag ${KIND[x.kind].cls}` }, KIND[x.kind].tag), h('span', {}, x.label),
+        h('span', { class: 'spacer' }), h('span', { class: 'muted' }, (x.stage || '').replace(/^\d+\.\s*/, ''))))));
   }
   return frag;
 }
@@ -424,7 +469,9 @@ function viewCheck() {
     if (!res.fired[sev].length) continue;
     frag.append(h('h3', {}, `${labels[sev]} (${res.fired[sev].length})`));
     for (const r of res.fired[sev]) {
-      frag.append(h('div', { class: `rule ${sev}` }, h('div', { class: 'rid' }, r.id), r.message, r.ref ? h('div', { class: 'ref' }, `근거: ${r.ref}`) : null));
+      const askable = res.queue.find((x) => x.key === `rule:${r.id}`);
+      frag.append(h('div', { class: `rule ${sev}` }, h('div', { class: 'rid' }, r.id), r.message, r.ref ? h('div', { class: 'ref' }, `근거: ${r.ref}`) : null,
+        askable ? h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn small', onclick: () => { focusKey = askable.key; go('ask'); } }, '답하기')) : null));
     }
   }
   const missingDocs = c.documents.filter((d) => res.missing[d].length);
@@ -434,7 +481,7 @@ function viewCheck() {
       const items = res.docs[d].filter((r) => r.missing).map((r) => r.label);
       frag.append(h('div', { class: 'rule block' }, h('div', { style: 'font-weight:700' }, DOC_NAMES[d]), items.join(', ')));
     }
-    frag.append(h('button', { class: 'btn primary block-w', onclick: () => { skipped = new Set(); go('ask'); } }, `질문 ${res.questions.length}개 답하기`));
+    frag.append(h('button', { class: 'btn primary block-w', onclick: () => { skipped = new Set(); go('ask'); } }, `필수 질문 ${res.questions.length}개 답하기`));
   }
   if (!res.fired.block.length && !res.fired.warn.length && !missingDocs.length) {
     frag.append(h('div', { class: 'card done' }, h('div', { class: 'big' }, '✅'), h('p', {}, '차단·경고 없음'),

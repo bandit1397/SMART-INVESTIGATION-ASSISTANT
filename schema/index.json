@@ -24,5 +24,6 @@
     "S03_minor_offense_214",
     "S04_mutual_fight_injury",
     "S05_trespass_citizen_arrest"
-  ]
+  ],
+  "flow": "flow.json"
 }
