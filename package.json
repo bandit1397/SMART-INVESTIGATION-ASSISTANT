@@ -1,0 +1,10 @@
+{
+  "name": "smart-investigation-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tools/run_scenarios.mjs",
+    "drafts": "node tools/run_scenarios.mjs --render"
+  }
+}

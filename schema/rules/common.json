@@ -4,15 +4,218 @@
   "version": "0.1.0",
   "$comment": "when 조건이 참이면 규칙 위반(발동). severity: block=확정 불가, warn=경고(검토 후 진행 가능), info=안내",
   "rules": [
-    { "id": "C01_UNCONFIRMED", "severity": "block", "when": { "any_source_in_document": "unconfirmed" }, "message": "근거가 '미확인'인 항목이 초안에 포함되어 있습니다. 확인하거나 삭제해야 확정할 수 있습니다." },
-    { "id": "C02_OBSERVED_ONLY", "severity": "block", "when": { "source_not": ["scene.observations", "observed"] }, "message": "'경찰관 관찰 사항'에는 경찰관이 직접 확인한 사실만 기재할 수 있습니다. 진술은 진술란으로 옮기세요." },
-    { "id": "C03_FAVORABLE_MISSING", "severity": "block", "when": { "empty": "statements.suspect_favorable" }, "message": "피의자에게 유리한 진술·정황 란이 비어 있습니다. 없으면 '없음'으로 명시해야 합니다(객관의무)." },
-    { "id": "C04_TIME_ORDER_REPORT", "severity": "warn", "when": { "before": ["report.arrived_at", "report.received_at"] }, "message": "현장 도착 시각이 신고 접수 시각보다 빠릅니다." },
-    { "id": "C05_TIME_ORDER_OFFENSE", "severity": "warn", "when": { "before": ["report.received_at", "offense.occurred_at"], "unless": { "eq": ["report.channel", "현장 직접 인지"] } }, "message": "범행 시각이 신고 접수 시각보다 늦습니다. 범행이 계속 중이었던 경우가 아니라면 시각을 확인하세요." },
-    { "id": "C06_ID_BY_STATEMENT", "severity": "warn", "when": { "eq": ["suspect.identified_by", "본인 진술"] }, "message": "피의자 신원이 본인 진술로만 확인되었습니다. 신분증·지문 조회로 확인을 권장합니다." },
-    { "id": "C07_VICTIM_WILL_NEEDED", "severity": "warn", "when": { "all": [ { "offense_flag": "victim_will_required" }, { "empty": "victim.punishment_wish" } ] }, "message": "반의사불벌죄입니다. 피해자의 처벌 의사를 확인하세요." },
-    { "id": "C08_VICTIM_NO_PUNISH", "severity": "warn", "when": { "all": [ { "offense_flag": "victim_will_required" }, { "eq": ["victim.punishment_wish", "처벌 불원"] } ] }, "message": "반의사불벌죄에서 피해자가 처벌을 원하지 않습니다(공소권 없음 사안). 사건 처리 방향을 검토하세요." },
-    { "id": "C09_UPGRADE_WEAPON", "severity": "info", "when": { "all": [ { "offense_has": "assault" }, { "filled": "offense.weapon" } ] }, "message": "위험한 물건 사용 정황이 있습니다. 특수폭행(형법 제261조) 해당 여부를 검토하세요." },
-    { "id": "C10_UPGRADE_INJURY", "severity": "info", "when": { "all": [ { "offense_has": "assault" }, { "not": { "offense_has": "injury" } }, { "filled": "victim.injury" } ] }, "message": "피해자에게 상처가 확인됩니다. 상해 또는 폭행치상 해당 여부를 검토하세요." }
+    {
+      "id": "C01_UNCONFIRMED",
+      "severity": "block",
+      "when": {
+        "any_source_in_document": "unconfirmed"
+      },
+      "message": "근거가 '미확인'인 항목이 초안에 포함되어 있습니다. 확인하거나 삭제해야 확정할 수 있습니다.",
+      "ask": {
+        "title": "미확인 내용 확인",
+        "question": "출처가 '미확인'인 내용이 있습니다. 확인되었다면 출처를 바꾸고, 확인할 수 없으면 삭제하세요.",
+        "slots": "$unconfirmed"
+      }
+    },
+    {
+      "id": "C02_OBSERVED_ONLY",
+      "severity": "block",
+      "when": {
+        "source_not": [
+          "scene.observations",
+          "observed"
+        ]
+      },
+      "message": "'경찰관 관찰 사항'에는 경찰관이 직접 확인한 사실만 기재할 수 있습니다. 진술은 진술란으로 옮기세요.",
+      "ask": {
+        "title": "관찰 사항에 진술이 섞임",
+        "question": "'경찰관 관찰 사항'에 진술이 들어 있습니다. 해당 항목을 지우고 진술란에 다시 입력하세요.",
+        "slots": [
+          "scene.observations",
+          "statements.victim",
+          "statements.witness"
+        ]
+      }
+    },
+    {
+      "id": "C03_FAVORABLE_MISSING",
+      "severity": "block",
+      "when": {
+        "all": [
+          {
+            "empty": "statements.suspect_favorable"
+          },
+          {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "특정되었으나 미검거",
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "message": "피의자에게 유리한 진술·정황 란이 비어 있습니다. 없으면 '없음'으로 명시해야 합니다(객관의무).",
+      "ask": {
+        "title": "피의자에게 유리한 진술·정황",
+        "question": "피의자에게 유리한 진술이나 정황이 있습니까? 없으면 '없음'이라고 입력하세요.",
+        "slots": [
+          "statements.suspect_favorable"
+        ],
+        "quick_answers": [
+          "없음",
+          "쌍방폭행 주장",
+          "피해자가 먼저 때렸다고 주장",
+          "정당방위 주장"
+        ]
+      }
+    },
+    {
+      "id": "C04_TIME_ORDER_REPORT",
+      "severity": "warn",
+      "when": {
+        "before": [
+          "report.arrived_at",
+          "report.received_at"
+        ]
+      },
+      "message": "현장 도착 시각이 신고 접수 시각보다 빠릅니다.",
+      "ask": {
+        "title": "시각 순서 확인",
+        "question": "현장 도착 시각이 신고 접수 시각보다 빠릅니다. 두 시각을 확인해 주세요.",
+        "slots": [
+          "report.received_at",
+          "report.arrived_at"
+        ]
+      }
+    },
+    {
+      "id": "C05_TIME_ORDER_OFFENSE",
+      "severity": "warn",
+      "when": {
+        "before": [
+          "report.received_at",
+          "offense.occurred_at"
+        ],
+        "unless": {
+          "eq": [
+            "report.channel",
+            "현장 직접 인지"
+          ]
+        }
+      },
+      "message": "범행 시각이 신고 접수 시각보다 늦습니다. 범행이 계속 중이었던 경우가 아니라면 시각을 확인하세요.",
+      "ask": {
+        "title": "범행 시각 확인",
+        "question": "범행 시각이 신고 접수보다 늦습니다. 범행이 계속 중이었습니까? 아니라면 시각을 고쳐 주세요.",
+        "slots": [
+          "offense.occurred_at",
+          "report.received_at"
+        ]
+      }
+    },
+    {
+      "id": "C06_ID_BY_STATEMENT",
+      "severity": "warn",
+      "when": {
+        "eq": [
+          "suspect.identified_by",
+          "본인 진술"
+        ]
+      },
+      "message": "피의자 신원이 본인 진술로만 확인되었습니다. 신분증·지문 조회로 확인을 권장합니다.",
+      "ask": {
+        "title": "신원 확인 방법",
+        "question": "피의자 신원을 본인 말로만 확인했습니다. 신분증이나 지문 조회로 확인했습니까?",
+        "slots": [
+          "suspect.identified_by"
+        ]
+      }
+    },
+    {
+      "id": "C07_VICTIM_WILL_NEEDED",
+      "severity": "warn",
+      "when": {
+        "all": [
+          {
+            "offense_flag": "victim_will_required"
+          },
+          {
+            "empty": "victim.punishment_wish"
+          }
+        ]
+      },
+      "message": "반의사불벌죄입니다. 피해자의 처벌 의사를 확인하세요.",
+      "ask": {
+        "title": "피해자 처벌 의사",
+        "question": "반의사불벌죄입니다. 피해자는 처벌을 원합니까?",
+        "slots": [
+          "victim.punishment_wish"
+        ]
+      }
+    },
+    {
+      "id": "C08_VICTIM_NO_PUNISH",
+      "severity": "warn",
+      "when": {
+        "all": [
+          {
+            "offense_flag": "victim_will_required"
+          },
+          {
+            "eq": [
+              "victim.punishment_wish",
+              "처벌 불원"
+            ]
+          }
+        ]
+      },
+      "message": "반의사불벌죄에서 피해자가 처벌을 원하지 않습니다(공소권 없음 사안). 사건 처리 방향을 검토하세요.",
+      "ask": {
+        "title": "처벌 불원 — 처리 방향",
+        "question": "피해자가 처벌을 원하지 않습니다. 처벌불원 의사를 어떻게 확인했고, 현장 조치(체포 유지 여부 등)는 어떻게 했습니까?",
+        "slots": [
+          "post.other_actions"
+        ]
+      }
+    },
+    {
+      "id": "C09_UPGRADE_WEAPON",
+      "severity": "info",
+      "when": {
+        "all": [
+          {
+            "offense_has": "assault"
+          },
+          {
+            "filled": "offense.weapon"
+          }
+        ]
+      },
+      "message": "위험한 물건 사용 정황이 있습니다. 특수폭행(형법 제261조) 해당 여부를 검토하세요."
+    },
+    {
+      "id": "C10_UPGRADE_INJURY",
+      "severity": "info",
+      "when": {
+        "all": [
+          {
+            "offense_has": "assault"
+          },
+          {
+            "not": {
+              "offense_has": "injury"
+            }
+          },
+          {
+            "filled": "victim.injury"
+          }
+        ]
+      },
+      "message": "피해자에게 상처가 확인됩니다. 상해 또는 폭행치상 해당 여부를 검토하세요."
+    }
   ]
 }

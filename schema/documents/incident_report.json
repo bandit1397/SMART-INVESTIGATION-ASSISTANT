@@ -1,0 +1,264 @@
+{
+  "id": "incident_report",
+  "name": "사건발생보고",
+  "version": "0.1.0",
+  "principle": "피의자를 검거하지 못한 사건을 보고한다. 확인된 사실과 수사 단서를 적고, 피의자는 특정된 범위까지만 적는다.",
+  "include_offense_elements": true,
+  "rule_sets": [
+    "common",
+    "incident"
+  ],
+  "sections": [
+    {
+      "id": "overview",
+      "title": "1. 사건 개요",
+      "items": [
+        {
+          "id": "status",
+          "label": "피의자 검거 여부",
+          "slots": [
+            "case.suspect_status"
+          ],
+          "required": true,
+          "question": "피의자를 검거했습니까? (검거 / 특정되었으나 미검거 / 불상)",
+          "quick_answers": [
+            "불상(미검거)",
+            "특정되었으나 미검거"
+          ]
+        },
+        {
+          "id": "when",
+          "label": "발생 일시",
+          "slots": [
+            "offense.occurred_at"
+          ],
+          "required": true,
+          "question": "사건이 일어난 일시는 언제입니까? (모르면 추정 시간대)"
+        },
+        {
+          "id": "where",
+          "label": "발생 장소",
+          "slots": [
+            "offense.place"
+          ],
+          "required": true,
+          "question": "사건이 일어난 장소는 어디입니까?"
+        },
+        {
+          "id": "received",
+          "label": "신고 접수(인지) 일시",
+          "slots": [
+            "report.received_at"
+          ],
+          "required": true
+        },
+        {
+          "id": "channel",
+          "label": "인지 경로",
+          "slots": [
+            "report.channel"
+          ],
+          "required": true
+        },
+        {
+          "id": "content",
+          "label": "신고 내용",
+          "slots": [
+            "report.content"
+          ],
+          "required": {
+            "eq": [
+              "report.channel",
+              "112신고"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "victim",
+      "title": "2. 피해자 및 피해 내용",
+      "items": [
+        {
+          "id": "name",
+          "label": "피해자",
+          "slots": [
+            "victim.name"
+          ],
+          "required": true
+        },
+        {
+          "id": "damage",
+          "label": "피해 내용",
+          "slots": [
+            "victim.injury"
+          ],
+          "required": true,
+          "question": "피해 내용은 무엇입니까? (다친 곳, 없어진 물건과 금액 등)"
+        },
+        {
+          "id": "medical",
+          "label": "치료",
+          "slots": [
+            "victim.medical"
+          ],
+          "required": false
+        },
+        {
+          "id": "will",
+          "label": "처벌 의사",
+          "slots": [
+            "victim.punishment_wish"
+          ],
+          "required": {
+            "offense_flag": "victim_will_required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "suspect",
+      "title": "3. 피의자",
+      "items": [
+        {
+          "id": "name",
+          "label": "성명",
+          "slots": [
+            "suspect.name"
+          ],
+          "required": false,
+          "optional_when": {
+            "not": {
+              "in": [
+                "case.suspect_status",
+                [
+                  "불상(미검거)"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "id": "desc",
+          "label": "인상착의",
+          "slots": [
+            "suspect.description"
+          ],
+          "required": false,
+          "question": "피의자의 인상착의는 어떻습니까? (성별, 나이대, 키, 옷차림 등)"
+        },
+        {
+          "id": "flight",
+          "label": "도주 방향·수단",
+          "slots": [
+            "suspect.flight"
+          ],
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "facts",
+      "title": "4. 범행 내용",
+      "items": [
+        {
+          "id": "how",
+          "label": "범행 방법",
+          "slots": [
+            "offense.method"
+          ],
+          "required": true
+        },
+        {
+          "id": "why",
+          "label": "동기·경위",
+          "slots": [
+            "offense.motive"
+          ],
+          "required": false
+        },
+        {
+          "id": "victim_st",
+          "label": "피해자 진술",
+          "slots": [
+            "statements.victim"
+          ],
+          "required": false
+        },
+        {
+          "id": "witness_st",
+          "label": "목격자 진술",
+          "slots": [
+            "statements.witness"
+          ],
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "title": "5. 현장 조치 및 수사 단서",
+      "items": [
+        {
+          "id": "obs",
+          "label": "현장 확인 사항",
+          "slots": [
+            "scene.observations"
+          ],
+          "required": false
+        },
+        {
+          "id": "evidence",
+          "label": "증거",
+          "slots": [
+            "evidence.list"
+          ],
+          "required": false
+        },
+        {
+          "id": "leads",
+          "label": "수사 단서",
+          "slots": [
+            "investigation.leads"
+          ],
+          "required": false,
+          "question": "확인된 수사 단서가 있습니까? (CCTV 위치, 목격자, 카드 사용 내역 등)"
+        },
+        {
+          "id": "actions",
+          "label": "조치 사항",
+          "slots": [
+            "post.other_actions"
+          ],
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "6. 향후 수사 계획",
+      "items": [
+        {
+          "id": "plan",
+          "label": "수사 계획",
+          "slots": [
+            "investigation.plan"
+          ],
+          "required": false
+        }
+      ]
+    }
+  ],
+  "output": {
+    "title": "사건발생보고",
+    "include_crime_facts": true,
+    "sections": [
+      "overview",
+      "victim",
+      "suspect",
+      "facts",
+      "scene",
+      "plan"
+    ]
+  }
+}

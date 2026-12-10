@@ -1,0 +1,31 @@
+{
+  "version": "0.1.0",
+  "case_model": "case_model.json",
+  "documents": [
+    "crime_facts",
+    "arrest_report",
+    "dispatch_report",
+    "incident_report"
+  ],
+  "offenses": [
+    "assault",
+    "injury",
+    "obstruction",
+    "property_damage",
+    "trespass",
+    "minor_drunken_disorder"
+  ],
+  "rules": [
+    "common",
+    "arrest",
+    "incident"
+  ],
+  "scenarios": [
+    "S01_bar_assault_incomplete",
+    "S02_store_obstruction_complete",
+    "S03_minor_offense_214",
+    "S04_mutual_fight_injury",
+    "S05_trespass_citizen_arrest"
+  ],
+  "flow": "flow.json"
+}

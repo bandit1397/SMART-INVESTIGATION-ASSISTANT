@@ -1,13 +1,44 @@
 {
   "id": "trespass",
   "name": "주거침입",
-  "law": { "name": "형법", "article": "제319조 제1항", "as_of": "2026-12-09", "verify": true },
+  "law": {
+    "name": "형법",
+    "article": "제319조 제1항",
+    "as_of": "2026-12-09",
+    "verify": true
+  },
   "penalty": "3년 이하의 징역 또는 500만원 이하의 벌금",
-  "flags": { "minor_214": false, "victim_will_required": false, "complaint_required": false },
+  "flags": {
+    "minor_214": false,
+    "victim_will_required": false,
+    "complaint_required": false
+  },
   "elements": [
-    { "id": "place", "label": "사람의 주거, 관리하는 건조물 등", "slots": ["offense.place", "offense.target"], "question": "침입한 장소는 누구의 주거(또는 관리 건조물)입니까?" },
-    { "id": "act", "label": "침입(거주자 의사에 반한 출입)", "slots": ["offense.method"], "question": "어떤 방법으로 들어갔습니까? (예: 잠기지 않은 현관문을 열고 들어감, 담을 넘음)" },
-    { "id": "against_will", "label": "거주자·관리자의 의사에 반함", "slots": ["statements.victim"], "question": "거주자가 출입을 허락한 사실이 없는지 확인했습니까?" }
+    {
+      "id": "place",
+      "label": "사람의 주거, 관리하는 건조물 등",
+      "slots": [
+        "offense.place",
+        "offense.target"
+      ],
+      "question": "침입한 장소는 누구의 주거(또는 관리 건조물)입니까?"
+    },
+    {
+      "id": "act",
+      "label": "침입(거주자 의사에 반한 출입)",
+      "slots": [
+        "offense.method"
+      ],
+      "question": "어떤 방법으로 들어갔습니까? (예: 잠기지 않은 현관문을 열고 들어감, 담을 넘음)"
+    },
+    {
+      "id": "against_will",
+      "label": "거주자·관리자의 의사에 반함",
+      "slots": [
+        "statements.victim"
+      ],
+      "question": "거주자가 출입을 허락한 사실이 없는지 확인했습니까?"
+    }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에 이르러 {offense.method} 피해자 {victim.name}의 주거에 침입하였다."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에 이르러 {offense.method:침입 방법 — 예: 잠긴 문을 열고 들어가} 피해자 {victim.name:피해자 성명}의 주거에 침입하였다."
 }

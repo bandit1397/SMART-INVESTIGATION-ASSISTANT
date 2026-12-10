@@ -1,13 +1,43 @@
 {
   "id": "property_damage",
   "name": "재물손괴",
-  "law": { "name": "형법", "article": "제366조", "as_of": "2026-12-09", "verify": true },
+  "law": {
+    "name": "형법",
+    "article": "제366조",
+    "as_of": "2026-12-09",
+    "verify": true
+  },
   "penalty": "3년 이하의 징역 또는 700만원 이하의 벌금",
-  "flags": { "minor_214": false, "victim_will_required": false, "complaint_required": false },
+  "flags": {
+    "minor_214": false,
+    "victim_will_required": false,
+    "complaint_required": false
+  },
   "elements": [
-    { "id": "object", "label": "타인의 재물(소유자 특정)", "slots": ["offense.target"], "question": "손괴된 물건은 무엇이고 소유자는 누구입니까?" },
-    { "id": "act", "label": "손괴·은닉 기타 효용을 해하는 행위", "slots": ["offense.method"], "question": "어떤 방법으로 손괴했습니까? (예: 발로 걷어차 유리문을 깨뜨림)" },
-    { "id": "value", "label": "피해 정도·수리비(시가)", "slots": ["victim.injury"], "question": "손괴 정도와 수리비(추정 가액)는 얼마입니까?" }
+    {
+      "id": "object",
+      "label": "타인의 재물(소유자 특정)",
+      "slots": [
+        "offense.target"
+      ],
+      "question": "손괴된 물건은 무엇이고 소유자는 누구입니까?"
+    },
+    {
+      "id": "act",
+      "label": "손괴·은닉 기타 효용을 해하는 행위",
+      "slots": [
+        "offense.method"
+      ],
+      "question": "어떤 방법으로 손괴했습니까? (예: 발로 걷어차 유리문을 깨뜨림)"
+    },
+    {
+      "id": "value",
+      "label": "피해 정도·수리비(시가)",
+      "slots": [
+        "victim.injury"
+      ],
+      "question": "손괴 정도와 수리비(추정 가액)는 얼마입니까?"
+    }
   ],
-  "fact_template": "피의자는 {offense.occurred_at}경 {offense.place}에서 {offense.motive} {offense.method}하여 피해자 {victim.name} 소유인 {offense.target}를 손괴하였다({victim.injury})."
+  "fact_template": "피의자는 {offense.occurred_at:범행 일시}경 {offense.place:범행 장소}에서 {offense.motive} {offense.method:손괴 방법 — 예: 발로 차} 피해자 {victim.name:피해자 성명} 소유인 {offense.target:손괴한 물건}{|을} 손괴하였다(피해 정도: {victim.injury:피해 정도})."
 }

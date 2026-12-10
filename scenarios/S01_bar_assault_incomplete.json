@@ -3,29 +3,108 @@
   "title": "주점 폭행 — 초기 진술만 있는 불완전 입력",
   "purpose": "최초 음성 입력처럼 정보가 부족할 때 역질문 목록이 올바르게 산출되는지 확인",
   "fictional": true,
-  "documents": ["crime_facts", "arrest_report", "dispatch_report"],
-  "offenses": ["assault"],
+  "documents": [
+    "crime_facts",
+    "arrest_report",
+    "dispatch_report"
+  ],
+  "offenses": [
+    "assault"
+  ],
   "narrative": "오늘 오전 5시 20분경 술집에서 손님이 다른 손님을 폭행한다는 신고를 받고 출동했어. 현장에 도착하니 피해자가 얼굴을 맞았다고 진술했고 목격자도 폭행 장면을 봤다고 했어.",
   "slots": {
-    "report.received_at": { "value": "2026-12-09T05:20", "source": "document" },
-    "report.channel": { "value": "112신고", "source": "document" },
-    "report.content": { "value": "술집에서 손님이 다른 손님을 폭행하고 있다", "source": "statement:reporter" },
-    "statements.victim": { "value": "모르는 손님에게 얼굴을 맞았다", "source": "statement:victim" },
-    "statements.witness": { "value": "폭행 장면을 보았다", "source": "statement:witness" }
+    "report.received_at": {
+      "value": "2026-12-09T05:20",
+      "source": "document"
+    },
+    "report.channel": {
+      "value": "112신고",
+      "source": "document"
+    },
+    "report.content": {
+      "value": "술집에서 손님이 다른 손님을 폭행하고 있다",
+      "source": "statement:reporter"
+    },
+    "statements.victim": {
+      "value": "모르는 손님에게 얼굴을 맞았다",
+      "source": "statement:victim"
+    },
+    "statements.witness": {
+      "value": "폭행 장면을 보았다",
+      "source": "statement:witness"
+    }
   },
   "expected": {
     "missing": {
-      "crime_facts": ["who", "when", "where", "whom", "how"],
-      "arrest_report": ["facts", "arrived", "scene", "identification", "flagrant", "arrest_time_place", "arrester", "resistance", "rights", "necessity_facts"],
-      "dispatch_report": ["arrived", "officers", "on_arrival", "suspect", "favorable", "actions", "victim_will"]
+      "crime_facts": [
+        "who",
+        "when",
+        "where",
+        "whom",
+        "how"
+      ],
+      "arrest_report": [
+        "facts",
+        "arrived",
+        "scene",
+        "identification",
+        "flagrant",
+        "arrest_time_place",
+        "arrester",
+        "resistance",
+        "rights",
+        "necessity_facts"
+      ],
+      "dispatch_report": [
+        "arrived",
+        "officers",
+        "on_arrival",
+        "suspect",
+        "favorable",
+        "actions",
+        "victim_will"
+      ]
     },
-    "block": ["C03_FAVORABLE_MISSING", "A05_RIGHTS_ITEMS"],
-    "warn": ["C07_VICTIM_WILL_NEEDED"],
-    "info": ["A11_NOTIFY"],
+    "block": [
+      "C03_FAVORABLE_MISSING",
+      "A05_RIGHTS_ITEMS"
+    ],
+    "warn": [
+      "C07_VICTIM_WILL_NEEDED"
+    ],
+    "info": [
+      "A11_NOTIFY"
+    ],
     "first_questions": [
-      "피의자의 성명은 무엇입니까? (신원 미확인 시 인상착의)",
-      "범행 일시는 정확히 언제입니까? (분 단위, 모르면 '경'으로 추정 범위)",
-      "범행 장소의 정확한 주소와 세부 위치는 어디입니까? (예: OO구 OO로 12, 1층 'OO주점' 내 계산대 앞)"
-    ]
+      "출동한 경찰관(소속·계급·성명)은 누구입니까?",
+      "현장 도착 시각은 언제입니까?",
+      "도착 당시 현장은 어떤 상황이었습니까? (직접 본 것 위주)"
+    ],
+    "rule_questions": [],
+    "classify": {
+      "now": "2026-12-09T06:00",
+      "has": {
+        "report.received_at": "2026-12-09T05:20",
+        "report.content": "~폭행",
+        "statements.victim": "~얼굴을 맞았다",
+        "statements.witness": "~폭행 장면"
+      },
+      "absent": [
+        "scene.on_arrival"
+      ]
+    },
+    "render_contains": {
+      "arrest_report": [
+        "피의자는 ( 범행 일시 )경 ( 범행 장소 )에서",
+        "112 신고를 접수하고 출동하여 ( 현장 도착 시각 )경 현장에 도착하였다.",
+        "피해자는 '모르는 손님에게 얼굴을 맞았다'라고 진술하였다.",
+        "체포 당시 피의자는 ( 저항하였다 / 저항하지 않았다 ).",
+        "( 권리 고지 일시·장소·고지자·내용"
+      ],
+      "crime_facts": [
+        "피해자 ( 피해자 성명 )에게 ( 폭행 방법"
+      ]
+    },
+    "$comment_render": "빈칸이 있어도 앞뒤가 맞는 문장. 확인되지 않은 권리 고지는 '고지하였다'로 쓰지 않는다."
   }
 }
